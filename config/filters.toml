@@ -1,0 +1,11 @@
+# Words or phrases to look for. Matching ignores case and punctuation and only
+# matches whole words ("nfl" does not match "inflation").
+# TEMPORARY test values (same as the GDELT recorder). Not the final list.
+keywords = [
+    "federal reserve",
+    "inflation",
+    "interest rates",
+    "nfl",
+    "nba",
+    "college basketball",
+]

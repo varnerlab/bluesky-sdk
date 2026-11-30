@@ -1,0 +1,7 @@
+# Where collected data and logs go. A relative folder is inside this repository.
+# On the deployment machine this can be a full path.
+data_dir = "data"
+
+# Free disk space limits, in GB (placeholder values until we know the machine).
+warn_free_gb = 10   # log a warning below this
+stop_free_gb = 2    # stop recording below this
