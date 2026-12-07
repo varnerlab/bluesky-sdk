@@ -2,7 +2,7 @@
 
 Julia code that listens to Bluesky's live feed and saves the posts that match our keywords.
 
-**This is a first version.** The keywords are temporary, it does not restart itself after a crash or reboot, and it is not ready for real data collection.
+**This is an early version.** The keywords are temporary, the setup that restarts it by itself (version 2, for macOS) has been written but **not yet run on a Mac**, and it is not ready for real data collection.
 
 ## Project
 
@@ -36,7 +36,21 @@ This repository covers the Bluesky data. Topic areas are economic data and Feder
 
 It runs until you stop it, or for a number of seconds if you give one.
 
-If saving fails, or free space is below the stop limit, it **stops with an error**. It never deletes saved posts.
+While it runs it also:
+
+- **Writes a heartbeat** to `data/state/heartbeat.json` every 15 seconds and whenever its state changes. The state is `starting`, `connecting`, `connected`, `reconnecting`, `finished`, `stopped`, `halted` or `crashed`. The heartbeat also has the position, the counts so far and the free disk space.
+- **Counts every event it receives by type** (creations, updates and deletions), including the ones it skips. The counts are in the heartbeat and the progress lines.
+- **Allows one copy at a time.** `data/state/recorder.pid` holds the running copy's process ID. A second copy that finds a live recorder there halts without changing anything.
+
+**How a run ends** (the exit code is what the restart setup uses):
+
+| Ending | Exit code | Restarted by launchd? |
+|---|---|---|
+| Control+C, or the time given ran out | 0 | No |
+| **Halted**: free space below the stop limit, damaged position file, missing or empty filter or settings file, or another copy running | 0 | No. The watchdog reports it |
+| **Crashed**: any other error, such as a failure to save | 1 | Yes, after at least 30 seconds |
+
+The recorder never deletes saved posts.
 
 ## What is kept
 
@@ -61,7 +75,12 @@ data/
   filters/<version>.toml           the filters used
   state/position.txt               where to resume
   state/last_collection.txt        when the saved position last advanced
+  state/heartbeat.json             the recorder's current state, read by the watchdog
+  state/recorder.pid               process ID of the running copy
   logs/recorder.log                starts, connections, problems, progress
+  logs/recorder.out.log            what the recorder printed (launchd setup only)
+  logs/recorder.err.log            its error output (launchd setup only)
+  logs/watchdog.log                watchdog results (launchd setup only)
 ```
 
 The date in a file name is the day the event **arrived** (UTC).
@@ -100,7 +119,47 @@ julia --project=. bin/run.jl 120     # about 120 seconds
 julia --project=. bin/run.jl         # until you press Control+C
 ```
 
-**Run only one copy at a time.** Control+C ends it immediately. The next run resumes from the last saved position, and repeats are skipped. The computer must stay awake to keep collecting.
+A second copy halts if the first is still running. Control+C ends it immediately. The next run resumes from the last saved position, and repeats are skipped. The computer must stay awake to keep collecting.
+
+## Running by itself (macOS)
+
+`bin/launchd.sh` sets up two background jobs for the logged-in user, using macOS's built-in launchd. Run it from anywhere, with `bash`:
+
+```
+bash bin/launchd.sh install     # create both jobs and start them
+bash bin/launchd.sh status      # are they loaded? then one health check
+bash bin/launchd.sh show        # print the job files without installing anything
+bash bin/launchd.sh uninstall   # stop and remove both jobs (saved data stays)
+```
+
+| Job | What it does |
+|---|---|
+| Recorder | Starts at login. Restarts after a crash (exit code 1), at most once every 30 seconds. Runs under `caffeinate -i` so the Mac does not go to sleep from being idle |
+| Watchdog | Runs every 10 minutes and raises a macOS notification if the recorder needs attention (see below) |
+
+Before installing:
+- Stop any copy you started by hand.
+- Run it by hand once for a short time first (`bin/run.jl 120`) to confirm that the packages and settings work.
+
+Things to know:
+- These are per-user jobs. They start **when the user logs in**, not at power-on. After a reboot, the Mac must log in (automatic login, or a person) before recording resumes.
+- Closing a laptop's lid, a full shutdown, or a power cut stops recording. Nothing alerts anyone when the whole Mac is off.
+- A notification only helps if someone sees that Mac's screen. The watchdog's text is also in `data/logs/watchdog.log`.
+- A **halted** recorder is not restarted. Read the reason in the watchdog output or `data/logs/recorder.log`, fix it, then run `bash bin/launchd.sh install` again.
+- **Stopping the job** with `uninstall` sends a termination signal. We have not checked whether Julia finishes cleanly on it. At most about 5 seconds of position progress can be lost, and the next start resumes from the saved position.
+
+## Watchdog
+
+```
+julia --project=. bin/watchdog.jl        # one check; exit code 0 means healthy
+```
+
+It reads `data/state/heartbeat.json` and reports as **unhealthy** when:
+- the heartbeat is older than 120 seconds (dead or stuck)
+- the state is `halted` or `crashed`
+- the state is `connected` but no event has arrived for 180 seconds (the live feed normally sends many per second)
+
+It also shows the last few warnings and errors from the log. It treats `stopped` and `finished` as healthy, because the recorder ended on purpose. The limits can be changed with `STALE_SECONDS` and `QUIET_SECONDS`. `NOTIFY=1` turns on the macOS notification (the launchd job sets it).
 
 ## Settings
 
@@ -113,7 +172,7 @@ julia --project=. bin/run.jl         # until you press Control+C
 julia --project=. test/runtests.jl
 ```
 
-The tests use made-up events and a pretend feed. They do not connect to Bluesky, so they do not test the real connection. Warnings and errors printed during the tests are expected. Check the final summary.
+The tests use made-up events and a pretend feed. They also cover the heartbeat, the one-copy lock, exit codes and the watchdog's checks. They do not connect to Bluesky, do not test launchd, and do not run the recorder as a separate process. Warnings and errors printed during the tests are expected. Check the final summary.
 
 ## Testing so far
 
@@ -149,14 +208,16 @@ This short sample does not show typical traffic or delay. The 2.4 GB is download
 | `src/BlueskyRecorder.jl` | All recorder code |
 | `bin/run.jl` | Starts the recorder |
 | `bin/check_feed.jl` | Connection check |
+| `bin/watchdog.jl` | Health check that reads the heartbeat |
+| `bin/launchd.sh` | Installs the macOS background jobs |
 | `config/` | Filters and settings |
 | `test/runtests.jl` | Tests |
-| `docs/superpowers/plans/` | Plan for the first version |
+| `docs/superpowers/plans/` | Plans for version 1 and version 2 |
 
 ## Limits
 
 - Posts can be **permanently missed** if the recorder is down longer than the feed's replay window (length not documented), or if the keywords do not match.
-- We do not know what the feed does when the saved position is too old. The recorder logs a "possible gap" if the first event differs from the saved position. This has not been tested against the real feed, and it cannot detect every kind of gap.
+- **Tested 2026-12-07:** when the saved position was a week old, the feed refused every resume with "status 400" and the recorder never connected. The recorder now gives up on a refused position after 3 refusals in a row, starts from new posts, logs a loud "refused to resume" warning, counts a gap in `state/heartbeat.json`, and keeps the old position in `data/state/position.txt.rejected`. Posts from the stopped period are lost. A dropped network does not trigger this, and the recorder keeps waiting for its saved position. We still do not know exactly how old a position can be before the feed refuses it, and the recorder cannot detect every other kind of gap.
 - An unrecognized message is counted and not saved. The first 20 per run are logged. If a later event is understood, the position moves past the unrecognized one.
 - Saved positions belong to the feed server in the code. Do not change the server address without resetting the position.
 - A half-written line left by a crash is skipped and left in the file. Analysis code must allow for this.
@@ -164,7 +225,8 @@ This short sample does not show typical traffic or delay. The 2.4 GB is download
 
 ## Not built yet
 
-- Automatic restart after a crash or reboot
+- A real-Mac test of the launchd setup (written, not yet run)
+- Starting at power-on instead of at login (this needs an administrator-level service)
 - An outside alert if the machine is off
 - Replay of missed history
 - A command to filter saved data again (posts that did not match are not kept)
@@ -175,7 +237,8 @@ Sentiment scoring and analysis are not part of this recorder.
 
 - Choose final keywords and which fields to search
 - Run a longer test, including a real disconnect
-- Find the replay window and how too-old positions behave
+- Find the exact replay window (a week-old position is refused; the cutoff is unknown)
+- Decide with the professor whether the recorder should start at login (as now) or at power-on, and whether the Mac can have automatic login
 - Check the Design Basis Memo for data format, package layout and retention rules
 - Check Bluesky's terms for storing posts, handling deletions and publishing data. We currently keep the earlier text of deleted posts
 - Confirm the deployment machine's operating system, storage and uptime

@@ -51,7 +51,10 @@ end
     @test filters.keywords == [("NFL", " nfl ")]
     @test length(filters.version) == 12
     write(path, "keywords = []\n")
-    @test_throws ErrorException R.load_filters(path)
+    @test_throws R.HaltRecorder R.load_filters(path)
+    @test_throws R.HaltRecorder R.load_filters(joinpath(dirname(path), "missing.toml"))
+    write(path, "keywords = [")
+    @test_throws R.HaltRecorder R.load_filters(path)
 end
 
 @testset "what gets saved" begin
@@ -59,6 +62,9 @@ end
     store = R.open_store(dir, FILTERS)
     handle(text) = R.handle_message!(store, text, NOON)[1]
 
+    # Skipped events still report their operation (nothing is saved for these two).
+    @test R.handle_message!(store, message(1; rkey = "first", text = "lunch"), NOON)[5] == "create"
+    @test R.handle_message!(store, message(1; operation = "delete", rkey = "nothing"), NOON)[5] == "delete"
     @test handle(message(1)) == :saved
     @test handle(message(1)) == :duplicate
     @test handle(message(2; rkey = "other", text = "lunch")) == :not_matched
@@ -89,9 +95,10 @@ end
     store = R.open_store(mktempdir(), FILTERS)
     for text in ["not json", "[1, 2]", "{\"\$type\": \"error\", \"error\": \"TooOld\"}",
                  message(1; operation = "mystery")]
-        status, seq, _, _ = R.handle_message!(store, text, NOON)
-        @test status == :unrecognized
-        @test seq === nothing
+        result = R.handle_message!(store, text, NOON)
+        @test result[1] == :unrecognized
+        @test result[2] === nothing
+        @test result[5] === nothing
     end
     @test occursin("error=TooOld",
                    R.handle_message!(store, "{\"error\": \"TooOld\"}", NOON)[4])
@@ -118,7 +125,7 @@ end
     @test !occursin("cursor=", R.feed_url(nothing))
     @test endswith(R.feed_url(123), "&cursor=123")
     write(R.position_path(dir), "oops")
-    @test_throws ErrorException R.load_position(dir)
+    @test_throws R.HaltRecorder R.load_position(dir)
 end
 
 @testset "disk space" begin
@@ -128,7 +135,7 @@ end
     @test R.check_space(settings, _ -> 50e9) === nothing
     R.check_space(settings, _ -> 5e9)
     @test occursin("Disk space is low", read(joinpath(dir, "logs", "recorder.log"), String))
-    @test_throws ErrorException R.check_space(settings, _ -> 1e9)
+    @test_throws R.HaltRecorder R.check_space(settings, _ -> 1e9)
 end
 
 # A pretend feed. Each connection sends its list of messages and then drops.
@@ -141,7 +148,9 @@ function run_pretend(dir, connections; free_space = _ -> 100e9)
     waits = Int[]
     function connect(on_message, url)
         push!(urls, url)
-        for text in connections[length(urls)]
+        item = connections[length(urls)]
+        item isa AbstractString && error(item)
+        for text in item
             on_message(text) || return
         end
         error("pretend connection lost")
@@ -174,12 +183,55 @@ log_text(dir) = read(joinpath(dir, "logs", "recorder.log"), String)
     @test R.load_position(dir) == 12
     @test !occursin("Possible gap", log_text(dir))
     @test occursin("pretend connection lost", log_text(dir))
+    # The last heartbeat was written just before the final wait.
+    beat = JSON.parse(read(R.heartbeat_path(dir), String))
+    @test beat["state"] == "reconnecting"
+    @test beat["position"] == 12
+    @test beat["counters"]["received"] == 4
+    @test beat["counters"]["saved"] == 2
+    @test beat["counters"]["not_matched"] == 2
+    @test beat["counters"]["seen_create"] == 4
+    @test beat["counters"]["connections"] == 4
+    @test beat["counters"]["gaps"] == 0
+    @test beat["free_gb"] == 100.0
+    @test beat["last_event_unix"] > 0
+end
+
+const REFUSED = "websocket closed with status 1002: websocket handshake failed: status 400"
+
+@testset "feed refuses an old position" begin
+    dir = mktempdir()
+    R.save_position(dir, 77)
+    urls, waits = run_pretend(dir, Any[REFUSED, REFUSED, REFUSED, [message(900)]])
+    @test all(endswith.(urls[1:3], "cursor=77"))
+    @test !occursin("cursor=", urls[4])
+    # No pause after giving up: the fresh start is tried at once.
+    @test waits == [1, 2, 1]
+    @test occursin("refused to resume from position 77", log_text(dir))
+    @test isfile(R.position_path(dir) * ".rejected")
+    @test strip(read(R.position_path(dir) * ".rejected", String)) == "77"
+    @test R.load_position(dir) == 900
+    @test [e["seq"] for e in saved_entries(dir)] == [900]
+    @test JSON.parse(read(R.heartbeat_path(dir), String))["counters"]["gaps"] == 1
+end
+
+@testset "a dropped network keeps the position" begin
+    dir = mktempdir()
+    R.save_position(dir, 77)
+    urls, waits = run_pretend(dir, Any["network is unreachable", "network is unreachable",
+                                       "network is unreachable", "network is unreachable",
+                                       "network is unreachable"])
+    @test all(endswith.(urls, "cursor=77"))
+    @test R.load_position(dir) == 77
+    @test !isfile(R.position_path(dir) * ".rejected")
+    @test JSON.parse(read(R.heartbeat_path(dir), String))["counters"]["gaps"] == 0
 end
 
 @testset "gap is logged" begin
     dir = mktempdir()
     run_pretend(dir, [[message(10)], [message(500; rkey = "z")]])
     @test occursin("Possible gap: asked to resume at 10", log_text(dir))
+    @test JSON.parse(read(R.heartbeat_path(dir), String))["counters"]["gaps"] == 1
 end
 
 @testset "stops when saving fails" begin
@@ -195,6 +247,117 @@ end
 
 @testset "stops when the disk is nearly full" begin
     dir = mktempdir()
-    @test_throws ErrorException run_pretend(dir, [[message(10)]]; free_space = _ -> 1e9)
+    @test_throws R.HaltRecorder run_pretend(dir, [[message(10)]]; free_space = _ -> 1e9)
     @test isempty(saved_entries(dir))
+end
+
+@testset "heartbeat file" begin
+    dir = mktempdir()
+    R.write_heartbeat!(dir, Dict{String,Any}("state" => "connected"))
+    beat = JSON.parse(read(R.heartbeat_path(dir), String))
+    @test beat["state"] == "connected"
+    @test beat["pid"] == getpid()
+    @test abs(beat["unix"] - time()) < 60
+    @test !isfile(R.heartbeat_path(dir) * ".part")
+end
+
+@testset "only one copy at a time" begin
+    dir = mktempdir()
+    R.claim_lock!(dir)
+    @test read(R.pid_path(dir), String) == "$(getpid())\n"
+    # This process is not "another copy".
+    R.claim_lock!(dir)
+    write(R.pid_path(dir), "999999\n")
+    @test_throws R.HaltRecorder R.claim_lock!(dir; is_running = pid -> true)
+    @test read(R.pid_path(dir), String) == "999999\n"
+    # A stale file left by a crashed copy is replaced.
+    R.claim_lock!(dir; is_running = pid -> false)
+    @test read(R.pid_path(dir), String) == "$(getpid())\n"
+    R.release_lock!(dir)
+    @test !isfile(R.pid_path(dir))
+    # Releasing leaves another copy's file alone.
+    write(R.pid_path(dir), "999999\n")
+    R.release_lock!(dir)
+    @test isfile(R.pid_path(dir))
+    # The real check: neither this test process nor a missing process is the recorder.
+    @test !R.recorder_running(getpid())
+    @test !R.recorder_running(99999999)
+end
+
+@testset "ending a run" begin
+    dir = mktempdir()
+    state() = JSON.parse(read(R.heartbeat_path(dir), String))["state"]
+    @test R.end_run!(dir, InterruptException()) == 0
+    @test state() == "stopped"
+    @test R.end_run!(dir, R.HaltRecorder("Disk is full.")) == 0
+    @test state() == "halted"
+    @test occursin("Disk is full.", JSON.parse(read(R.heartbeat_path(dir), String))["reason"])
+    @test R.end_run!(dir, ErrorException("boom")) == 1
+    @test state() == "crashed"
+    @test occursin("boom", read(joinpath(dir, "logs", "recorder.log"), String))
+    @test R.end_run!(nothing, R.HaltRecorder("No folder known.")) == 0
+end
+
+@testset "main" begin
+    root = mktempdir()
+    mkpath(joinpath(root, "config"))
+    write(joinpath(root, "config", "filters.toml"), "keywords = [\"nfl\"]\n")
+    write(joinpath(root, "config", "settings.toml"),
+          "data_dir = \"out\"\nwarn_free_gb = 0\nstop_free_gb = 0\n")
+    data = joinpath(root, "out")
+
+    # A run of zero seconds starts, finds nothing to do and finishes.
+    @test R.main(root, ["0"]) == 0
+    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "finished"
+    @test !isfile(R.pid_path(data))
+
+    # A filter file with no keywords halts: exit code 0, so no restart loop.
+    write(joinpath(root, "config", "filters.toml"), "keywords = []\n")
+    @test R.main(root, ["0"]) == 0
+    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "halted"
+    @test !isfile(R.pid_path(data))
+
+    # An argument that is not a number is a crash: exit code 1.
+    @test R.main(root, ["soon"]) == 1
+
+    # A lock file naming a process that is not the recorder is stale, so this run proceeds.
+    write(joinpath(root, "config", "filters.toml"), "keywords = [\"nfl\"]\n")
+    write(R.pid_path(data), "99999999\n")
+    @test R.main(root, ["0"]) == 0
+    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "finished"
+    @test !isfile(R.pid_path(data))
+end
+
+# The watchdog is a script, so load it as a module of its own.
+module WatchdogForTests
+    include(joinpath(@__DIR__, "..", "bin", "watchdog.jl"))
+end
+
+@testset "watchdog" begin
+    W = WatchdogForTests
+    dir = mktempdir()
+    now_unix = 1_000_000.0
+    beat(fields...) = begin
+        R.write_atomic(R.heartbeat_path(dir), JSON.json(Dict{String,Any}(fields...)) * "\n")
+        W.check(dir; now_unix = now_unix)
+    end
+
+    @test !W.check(dir; now_unix = now_unix)[1]     # no heartbeat file yet
+
+    @test beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1)[1]
+    @test !beat("state" => "connected", "unix" => now_unix - 500, "last_event_unix" => now_unix - 500)[1]
+    @test !beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 900)[1]
+    @test beat("state" => "reconnecting", "unix" => now_unix - 30)[1]
+    @test beat("state" => "stopped", "unix" => now_unix - 99999)[1]
+    @test beat("state" => "finished", "unix" => now_unix - 99999)[1]
+    @test !beat("state" => "halted", "unix" => now_unix - 5, "reason" => "Disk is full.")[1]
+    @test !beat("state" => "crashed", "unix" => now_unix - 5)[1]
+
+    healthy, lines = beat("state" => "halted", "unix" => now_unix - 5, "reason" => "Disk is full.")
+    @test any(line -> occursin("Disk is full.", line), lines)
+
+    # Warnings from the log are shown.
+    R.append_line(joinpath(dir, "logs", "recorder.log"), "2026-12-07T10:00:00.000Z WARN Possible gap: test")
+    _, lines = beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1)
+    @test any(line -> occursin("Possible gap: test", line), lines)
 end
