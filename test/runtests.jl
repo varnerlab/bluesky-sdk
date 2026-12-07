@@ -348,6 +348,11 @@ end
     @test !beat("state" => "connected", "unix" => now_unix - 500, "last_event_unix" => now_unix - 500)[1]
     @test !beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 900)[1]
     @test beat("state" => "reconnecting", "unix" => now_unix - 30)[1]
+    # Stuck reconnecting: the feed has been silent too long
+    @test !beat("state" => "reconnecting", "unix" => now_unix - 30, "last_event_unix" => now_unix - 900)[1]
+    @test !beat("state" => "connecting", "unix" => now_unix - 30, "uptime_seconds" => 1000.0)[1]
+    @test beat("state" => "connecting", "unix" => now_unix - 30, "uptime_seconds" => 20.0)[1]
+    @test beat("state" => "reconnecting", "unix" => now_unix - 30, "last_event_unix" => now_unix - 60)[1]
     @test beat("state" => "stopped", "unix" => now_unix - 99999)[1]
     @test beat("state" => "finished", "unix" => now_unix - 99999)[1]
     @test !beat("state" => "halted", "unix" => now_unix - 5, "reason" => "Disk is full.")[1]

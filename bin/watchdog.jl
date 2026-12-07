@@ -12,7 +12,8 @@
 #
 # Settings, through the environment:
 #   STALE_SECONDS=120    a heartbeat older than this means dead or stuck
-#   QUIET_SECONDS=180    no events for this long while connected is suspicious
+#   QUIET_SECONDS=180    no events for this long while connected, connecting or
+#                        reconnecting is suspicious
 #                        (the live feed normally sends many events per second)
 #   NOTIFY=1             also raise a macOS notification
 using Dates
@@ -107,9 +108,14 @@ function check(directory; now_unix = time())
     elseif age > STALE_SECONDS
         push!(problems, "The heartbeat is $(round(age; digits = 1)) s old (limit $(STALE_SECONDS) s). " *
                         "The recorder is dead or stuck.")
-    elseif state == "connected" && last_event isa Real && now_unix - last_event > QUIET_SECONDS
+    elseif state in ("connected", "connecting", "reconnecting") && last_event isa Real &&
+           now_unix - last_event > QUIET_SECONDS
         push!(problems, "No events for $(round(now_unix - last_event; digits = 1)) s " *
-                        "(limit $(QUIET_SECONDS) s) while connected.")
+                        "(limit $(QUIET_SECONDS) s) while $state. The feed may be down.")
+    elseif state in ("connected", "connecting", "reconnecting") && last_event === nothing &&
+           get(beat, "uptime_seconds", 0.0) > QUIET_SECONDS
+        push!(problems, "No events at all since the recorder started $(round(get(beat, "uptime_seconds", 0.0); digits = 1)) s ago " *
+                        "(limit $(QUIET_SECONDS) s). The feed may be down.")
     end
 
     recent = recent_problems(directory)

@@ -157,7 +157,7 @@ julia --project=. bin/watchdog.jl        # one check; exit code 0 means healthy
 It reads `data/state/heartbeat.json` and reports as **unhealthy** when:
 - the heartbeat is older than 120 seconds (dead or stuck)
 - the state is `halted` or `crashed`
-- the state is `connected` but no event has arrived for 180 seconds (the live feed normally sends many per second)
+- the state is `connected`, `connecting` or `reconnecting` but no event has arrived for 180 seconds (the live feed normally sends many per second). This also catches a recorder that keeps retrying while the feed is down. On 2026-12-07 the feed returned "status 503" and went silent for several minutes, and the recorder kept retrying, so the first version of the watchdog would have called that healthy.
 
 It also shows the last few warnings and errors from the log. It treats `stopped` and `finished` as healthy, because the recorder ended on purpose. The limits can be changed with `STALE_SECONDS` and `QUIET_SECONDS`. `NOTIFY=1` turns on the macOS notification (the launchd job sets it).
 
