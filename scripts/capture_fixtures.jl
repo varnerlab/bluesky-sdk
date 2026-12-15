@@ -13,8 +13,10 @@
 #     to images become placeholders;
 #   - an email address becomes account@example.test, and a token becomes "token".
 #
-# The script builds each request address itself, from the method name and the
-# parameters, so that the fixtures do not depend on the url(...) code they test.
+# The method and the parameters of each capture are in scripts/fixture_requests.jl,
+# which the smoke script scripts/smoke.jl also reads. The capture script builds
+# each request address itself, from the method name and the parameters, so
+# that the fixtures do not depend on the url(...) code they test.
 #
 # The script reads the handle and the app password from config/credentials.toml,
 # and prints neither.
@@ -30,13 +32,12 @@ import Base64
 import HTTP
 import JSON
 
+# the requests of the captures, and the helpers that find their inputs -
+include(joinpath(@__DIR__, "fixture_requests.jl"));
+
 # where the fixtures go, and how much of each answer is kept -
 const FIXTURE_DIR = joinpath(@__DIR__, "..", "test", "fixtures");
-const MOST_ITEMS = 5;
 const MOST_BYTES = 40_000;
-
-# the value of a parameter that stands for the signed-in account -
-const SIGNED_IN_ACCOUNT = "<the signed-in account>";
 
 # the keys whose text is replaced by "<key> <N>" -
 const TEXT_KEYS = ["displayName", "description", "text", "alt", "title", "pronouns", "website", "name"];
@@ -344,27 +345,6 @@ function trim(value, most_items::Int = MOST_ITEMS)
 end
 
 """
-    query_string(pairs::Vector{<:Pair}) -> String
-
-The query string of a request, with the key repeated for each item of a list.
-"""
-function query_string(pairs::Vector{<:Pair})::String
-
-    parts = String[];
-    for (key, value) ∈ pairs
-        if (isa(value, AbstractVector) == true)
-            for item ∈ value
-                push!(parts, "$(key)=$(HTTP.escapeuri(string(item)))");
-            end
-        else
-            push!(parts, "$(key)=$(HTTP.escapeuri(string(value)))");
-        end
-    end
-
-    return join(parts, "&");
-end
-
-"""
     capture(client::BlueskyClient, name::String, base_url::String, method::String,
         pairs::Vector{<:Pair}; account_did = nothing, account_handle = nothing,
         headers = Pair{String,String}[], most_items = MOST_ITEMS) -> Dict{String,Any}
@@ -424,332 +404,61 @@ function wanted(name::String)::Bool
 end
 
 """
-    raw(client::BlueskyClient, base_url::String, method::String, pairs::Vector{<:Pair};
-        headers = Pair{String,String}[]) -> Dict{String,Any}
-
-Request `method` and return the answer as Bluesky sent it, without saving a
-fixture. The captures use this function to find their inputs.
-"""
-function raw(client::BlueskyClient, base_url::String, method::String, pairs::Vector{<:Pair};
-    headers::Vector{Pair{String,String}} = Pair{String,String}[])::Dict{String,Any}
-
-    address = "$(base_url)/xrpc/$(method)";
-    query = query_string(pairs);
-    if (isempty(query) == false)
-        address = "$(address)?$(query)";
-    end
-
-    return JSON.parse(String(BlueskySDK._http_get(client, address; headers = headers)));
-end
-
-"""
-    first_post_with(posts::Vector, count_field::String) -> Dict{String,Any}
-
-The first post of `posts` whose count `count_field`, e.g. `"quoteCount"`, is
-above zero, or the first post when none is.
-"""
-function first_post_with(posts::Vector, count_field::String)::Dict{String,Any}
-
-    for post ∈ posts
-        if (get(post, count_field, 0) > 0)
-            return post;
-        end
-    end
-
-    return posts[1];
-end
-
-"""
-    moderation_label(client::BlueskyClient) -> Dict{String,Any}
-
-A label that Bluesky's moderation service put on an account or a post in the
-ten most popular feeds that answer without sign-in: a `vip-protection` label
-when there is one, and otherwise the first label that does not mark adult
-content.
-"""
-function moderation_label(client::BlueskyClient)::Dict{String,Any}
-
-    moderation = "did:plc:ar7c4by46qjdydhdevvrndac";
-    adult = ["porn", "sexual", "sexual-figurative", "nudity", "graphic-media"];
-    found = Dict{String,Any}[];
-    popular = raw(client, client.public_base_url, "app.bsky.unspecced.getPopularFeedGenerators", ["limit" => 10])["feeds"];
-    for generator ∈ popular
-
-        # a feed that needs a signed-in reader, e.g. Popular with Friends, answers an error: skip it -
-        items = Any[];
-        try
-            items = raw(client, client.public_base_url, "app.bsky.feed.getFeed", ["feed" => generator["uri"], "limit" => 100])["feed"];
-        catch exception
-            if (isa(exception, BlueskyError) == false)
-                rethrow();
-            end
-        end
-        for item ∈ items
-            for label ∈ vcat(get(item["post"], "labels", []), get(item["post"]["author"], "labels", []))
-                if (label["src"] == moderation && in(label["val"], adult) == false)
-                    push!(found, label);
-                end
-            end
-        end
-    end
-
-    for label ∈ found
-        if (label["val"] == "vip-protection")
-            return label;
-        end
-    end
-
-    return found[1];
-end
-
-"""
     main() -> Nothing
 
-Capture every fixture, or the fixtures of the methods named on the command line.
+Capture every fixture, or the fixtures of the methods named on the command
+line, with the requests of `fixture_requests(...)`. The client signs in only
+when a request goes to the account's host.
 """
 function main()::Nothing
 
-    # the client reads config/credentials.toml, and signs in only for a method that needs sign-in -
+    # the client reads config/credentials.toml -
     mkpath(FIXTURE_DIR);
     client = load_client();
-    public = client.public_base_url;
+    requests = fixture_requests(client, wanted);
 
-    # the posts of one account, and the second page of those posts -
-    if (wanted("app.bsky.feed.getAuthorFeed.json") == true)
-        first_page = capture(client, "app.bsky.feed.getAuthorFeed.json", public,
-            "app.bsky.feed.getAuthorFeed", ["actor" => "bsky.app", "limit" => 3]);
-        capture(client, "app.bsky.feed.getAuthorFeed.page2.json", public,
-            "app.bsky.feed.getAuthorFeed",
-            ["actor" => "bsky.app", "limit" => 3, "cursor" => first_page["cursor"]]);
+    # sign in only when a request goes to the account's host -
+    session = nothing;
+    headers = Pair{String,String}[];
+    for request ∈ requests
+        if (request.host == client.account_base_url && isnothing(session) == true)
+            session = BlueskySDK._session!(client);
+            headers = ["Authorization" => "Bearer $(session.access_jwt)"];
+        end
     end
 
-    # the inputs of the post methods: recent posts of bsky.app, its feeds, and its list -
-    recent = raw(client, public, "app.bsky.feed.getAuthorFeed", ["actor" => "bsky.app", "limit" => 50]);
-    own_posts = Any[];
-    replies = Any[];
-    for item ∈ recent["feed"]
-        if (haskey(item, "reason") == true)
+    for request ∈ requests
+
+        # a request without sign-in, and the second page of the posts of one account -
+        if (request.host != client.account_base_url)
+            answer = capture(client, request.name, request.host, request.method, request.pairs;
+                most_items = request.most_items);
+            if (request.name == "app.bsky.feed.getAuthorFeed.json")
+                capture(client, "app.bsky.feed.getAuthorFeed.page2.json", request.host, request.method,
+                    vcat(request.pairs, Pair{String,Any}["cursor" => answer["cursor"]]));
+            end
             continue;
         end
-        push!(own_posts, item["post"]);
-        if (haskey(item, "reply") == true)
-            push!(replies, item["post"]);
-        end
-    end
-    discover = "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
-    feeds = raw(client, public, "app.bsky.feed.getActorFeeds", ["actor" => "bsky.app", "limit" => 5])["feeds"];
-    lists = raw(client, public, "app.bsky.graph.getLists", ["actor" => "bsky.app", "limit" => 5])["lists"];
 
-    # the public methods of the actor group -
-    if (wanted("app.bsky.actor.getProfile.json") == true)
-        capture(client, "app.bsky.actor.getProfile.json", public, "app.bsky.actor.getProfile", ["actor" => "bsky.app"]);
-    end
-    if (wanted("app.bsky.actor.getProfiles.json") == true)
-        capture(client, "app.bsky.actor.getProfiles.json", public, "app.bsky.actor.getProfiles",
-            ["actors" => ["bsky.app", "atproto.com"]]);
-    end
-    if (wanted("app.bsky.actor.getSuggestions.json") == true)
-        capture(client, "app.bsky.actor.getSuggestions.json", public, "app.bsky.actor.getSuggestions", ["limit" => 3]);
-    end
-    if (wanted("app.bsky.actor.searchActors.json") == true)
-        capture(client, "app.bsky.actor.searchActors.json", public, "app.bsky.actor.searchActors",
-            ["q" => "federal reserve", "limit" => 3]);
-    end
-    if (wanted("app.bsky.actor.searchActorsTypeahead.json") == true)
-        capture(client, "app.bsky.actor.searchActorsTypeahead.json", public, "app.bsky.actor.searchActorsTypeahead",
-            ["q" => "bsky", "limit" => 3]);
-    end
-    if (wanted("app.bsky.ageassurance.getConfig.json") == true)
-        capture(client, "app.bsky.ageassurance.getConfig.json", public, "app.bsky.ageassurance.getConfig", Pair{String,Any}[]);
-    end
-
-    # the public methods of the feed group -
-    if (wanted("app.bsky.feed.getRepostedBy.json") == true)
-        capture(client, "app.bsky.feed.getRepostedBy.json", public, "app.bsky.feed.getRepostedBy",
-            ["uri" => first_post_with(own_posts, "repostCount")["uri"], "limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getFeed.json") == true)
-        capture(client, "app.bsky.feed.getFeed.json", public, "app.bsky.feed.getFeed", ["feed" => discover, "limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getListFeed.json") == true)
-        capture(client, "app.bsky.feed.getListFeed.json", public, "app.bsky.feed.getListFeed",
-            ["list" => lists[1]["uri"], "limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getPosts.json") == true)
-        missing_post = replace(own_posts[1]["uri"], r"[^/]+$" => "3zzzzzzzzzzzz");
-        capture(client, "app.bsky.feed.getPosts.json", public, "app.bsky.feed.getPosts",
-            ["uris" => [own_posts[1]["uri"], own_posts[2]["uri"], missing_post, own_posts[3]["uri"]]]);
-    end
-    if (wanted("app.bsky.feed.getQuotes.json") == true)
-        capture(client, "app.bsky.feed.getQuotes.json", public, "app.bsky.feed.getQuotes",
-            ["uri" => first_post_with(own_posts, "quoteCount")["uri"], "limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getPostVersions.json") == true)
-        capture(client, "app.bsky.feed.getPostVersions.json", public, "app.bsky.feed.getPostVersions",
-            ["uri" => own_posts[1]["uri"]]);
-    end
-    if (wanted("app.bsky.feed.getPostThread.json") == true)
-        capture(client, "app.bsky.feed.getPostThread.json", public, "app.bsky.feed.getPostThread",
-            ["uri" => first_post_with(replies, "replyCount")["uri"], "depth" => 1, "parentHeight" => 2]);
-    end
-    if (wanted("app.bsky.feed.getActorFeeds.json") == true)
-        capture(client, "app.bsky.feed.getActorFeeds.json", public, "app.bsky.feed.getActorFeeds",
-            ["actor" => "bsky.app", "limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getFeedGenerator.json") == true)
-        capture(client, "app.bsky.feed.getFeedGenerator.json", public, "app.bsky.feed.getFeedGenerator", ["feed" => discover]);
-    end
-    if (wanted("app.bsky.feed.getFeedGenerators.json") == true)
-        capture(client, "app.bsky.feed.getFeedGenerators.json", public, "app.bsky.feed.getFeedGenerators",
-            ["feeds" => [feeds[1]["uri"], feeds[2]["uri"]]]);
-    end
-    if (wanted("app.bsky.feed.getSuggestedFeeds.json") == true)
-        capture(client, "app.bsky.feed.getSuggestedFeeds.json", public, "app.bsky.feed.getSuggestedFeeds", ["limit" => 3]);
-    end
-    if (wanted("app.bsky.feed.getLikes.json") == true)
-        capture(client, "app.bsky.feed.getLikes.json", public, "app.bsky.feed.getLikes",
-            ["uri" => first_post_with(own_posts, "likeCount")["uri"], "limit" => 3]);
-    end
-    if (wanted("app.bsky.embed.getEmbedExternalView.json") == true)
-        capture(client, "app.bsky.embed.getEmbedExternalView.json", public, "app.bsky.embed.getEmbedExternalView",
-            ["url" => "https://docs.bsky.app/blog"]);
-    end
-
-    # the inputs of the starter-pack methods: starter packs about economics -
-    packs = raw(client, public, "app.bsky.graph.searchStarterPacks", ["q" => "economics", "limit" => 3])["starterPacks"];
-    reply = first_post_with(replies, "replyCount")["uri"];
-    atproto = raw(client, public, "app.bsky.actor.getProfile", ["actor" => "atproto.com"])["did"];
-
-    # the other public methods, each with its parameters -
-    others = Pair{String,Vector{Pair{String,Any}}}[
-        "app.bsky.graph.getFollowers" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getFollows" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getSuggestedFollowsByActor" => ["actor" => "bsky.app"],
-        "app.bsky.unspecced.getSuggestedUsersForDiscover" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedUsersForExplore" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedUsersForSeeMore" => ["limit" => 3],
-        "app.bsky.graph.getLists" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getList" => ["list" => lists[1]["uri"], "limit" => 3],
-        "app.bsky.graph.getActorStarterPacks" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getStarterPack" => ["starterPack" => packs[1]["uri"]],
-        "app.bsky.graph.getStarterPacks" => ["uris" => [packs[1]["uri"], packs[2]["uri"]]],
-        "app.bsky.graph.searchStarterPacks" => ["q" => "economics", "limit" => 3],
-        "app.bsky.graph.searchStarterPacksV2" => ["q" => "economics", "limit" => 3],
-        "app.bsky.unspecced.getOnboardingSuggestedStarterPacks" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedStarterPacks" => ["limit" => 3],
-        "app.bsky.unspecced.getPopularFeedGenerators" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedFeeds" => ["limit" => 3],
-        "app.bsky.unspecced.getPostThreadV2" => ["anchor" => reply, "below" => 1],
-        "app.bsky.unspecced.getPostThreadOtherV2" => ["anchor" => reply],
-        "app.bsky.unspecced.getTrends" => ["limit" => 3],
-        "app.bsky.unspecced.getTrendingTopics" => ["limit" => 3],
-        "app.bsky.labeler.getServices" => ["dids" => ["did:plc:ar7c4by46qjdydhdevvrndac"], "detailed" => true],
-        "app.bsky.graph.getRelationships" => ["actor" => "bsky.app", "others" => [atproto, "no-such-account-xyz.bsky.social"]],
-        "app.bsky.unspecced.getTaggedSuggestions" => Pair{String,Any}[],
-        "app.bsky.unspecced.getConfig" => Pair{String,Any}[]];
-    for (method, pairs) ∈ others
-        if (wanted("$(method).json") == true)
-
-            # a thread keeps up to 10 items, so that its replies follow its parents -
-            most_items = MOST_ITEMS;
-            if (method == "app.bsky.unspecced.getPostThreadV2")
-                most_items = 10;
-            end
-            capture(client, "$(method).json", public, method, pairs; most_items = most_items);
-        end
-    end
-
-    # the com.atproto methods: at the public AppView, at the server of bsky.app, and at the relay -
-    bsky = raw(client, public, "com.atproto.identity.resolveHandle", ["handle" => "bsky.app"])["did"];
-    bsky_pds = resolve_pds(client, bsky);
-    elsewhere = Tuple{String,String,Vector{Pair{String,Any}}}[
-        ("com.atproto.identity.resolveHandle", public, ["handle" => "bsky.app"]),
-        ("com.atproto.repo.getRecord", public, ["repo" => "bsky.app", "collection" => "app.bsky.feed.post",
-            "rkey" => String(last(split(own_posts[1]["uri"], "/")))]),
-        ("com.atproto.sync.getHead", bsky_pds, ["did" => bsky]),
-        ("com.atproto.sync.getLatestCommit", bsky_pds, ["did" => bsky]),
-        ("com.atproto.sync.getRepoStatus", bsky_pds, ["did" => bsky]),
-        ("com.atproto.sync.listBlobs", bsky_pds, ["did" => bsky, "limit" => 3]),
-        ("com.atproto.sync.listHosts", client.relay_base_url, ["limit" => 3]),
-        ("com.atproto.sync.getHostStatus", client.relay_base_url, ["hostname" => replace(bsky_pds, "https://" => "")]),
-        ("com.atproto.sync.listReposByCollection", client.relay_base_url, ["collection" => "app.bsky.feed.post", "limit" => 3])];
-    for (method, base, pairs) ∈ elsewhere
-        if (wanted("$(method).json") == true)
-            capture(client, "$(method).json", base, method, pairs);
-        end
-    end
-    if (wanted("com.atproto.label.queryLabels.json") == true)
-        label = moderation_label(client);
-        capture(client, "com.atproto.label.queryLabels.json", public, "com.atproto.label.queryLabels",
-            ["uriPatterns" => [label["uri"]], "sources" => [label["src"]], "limit" => 3]);
-    end
-
-    # the methods that need sign-in, each with its parameters; the actor
-    # SIGNED_IN_ACCOUNT stands for the signed-in account -
-    signed_in = Pair{String,Vector{Pair{String,Any}}}[
-        "app.bsky.feed.searchPosts" => ["q" => "inflation", "since" => "2026-12-08T14:00:00Z",
-            "until" => "2026-12-08T15:00:00Z", "limit" => 5],
-        "app.bsky.feed.searchPostsV2" => ["query" => "inflation", "limit" => 5],
-        "app.bsky.feed.getTimeline" => ["limit" => 3],
-        "app.bsky.feed.getActorLikes" => ["actor" => SIGNED_IN_ACCOUNT, "limit" => 3],
-        "app.bsky.actor.getPreferences" => Pair{String,Any}[],
-        "app.bsky.notification.getPreferences" => Pair{String,Any}[],
-        "app.bsky.notification.getUnreadCount" => Pair{String,Any}[],
-        "app.bsky.unspecced.getAgeAssuranceState" => Pair{String,Any}[],
-        "app.bsky.ageassurance.getState" => ["countryCode" => "US"],
-        "com.atproto.server.checkAccountStatus" => Pair{String,Any}[],
-        "com.atproto.server.describeServer" => Pair{String,Any}[],
-        "com.atproto.server.getSession" => Pair{String,Any}[],
-        "app.bsky.graph.getBlocks" => ["limit" => 3],
-        "app.bsky.graph.getMutes" => ["limit" => 3],
-        "app.bsky.notification.listActivitySubscriptions" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedOnboardingUsers" => ["limit" => 3],
-        "app.bsky.unspecced.getSuggestedUsers" => ["limit" => 3],
-        "app.bsky.graph.getListBlocks" => ["limit" => 3],
-        "app.bsky.graph.getListMutes" => ["limit" => 3],
-        "app.bsky.notification.listNotifications" => ["limit" => 3],
-        "app.bsky.notification.getGroupedNotifications" => ["limit" => 3],
-        "app.bsky.bookmark.getBookmarks" => ["limit" => 3],
-        "app.bsky.draft.getDrafts" => ["limit" => 3],
-        "app.bsky.graph.getKnownFollowers" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getListsWithMembership" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.graph.getStarterPacksWithMembership" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.unspecced.getAtmosphereRecordView" => ["uri" => reply],
-        "com.atproto.repo.describeRepo" => ["repo" => "bsky.app"],
-        "com.atproto.repo.listRecords" => ["repo" => "bsky.app", "collection" => "app.bsky.feed.post", "limit" => 3],
-        "com.atproto.repo.listMissingBlobs" => ["limit" => 3],
-        "com.atproto.sync.listRepos" => ["limit" => 3]];
-
-    # sign in only when the command line asks for a method that needs sign-in -
-    asked = Pair{String,Vector{Pair{String,Any}}}[];
-    for (method, pairs) ∈ signed_in
-        if (wanted("$(method).json") == true)
-            push!(asked, method => pairs);
-        end
-    end
-    if (isempty(asked) == true)
-        return nothing;
-    end
-    session = BlueskySDK._session!(client);
-    headers = ["Authorization" => "Bearer $(session.access_jwt)"];
-
-    # each capture at the account's host; a refusal is printed, and the next capture goes on -
-    for (method, pairs) ∈ asked
+        # a request at the account's host: SIGNED_IN_ACCOUNT becomes the DID of the account -
         parameters = Pair{String,Any}[];
-        for (key, value) ∈ pairs
+        for (key, value) ∈ request.pairs
             if (value == SIGNED_IN_ACCOUNT)
                 value = session.did;
             end
             push!(parameters, key => value);
         end
+
+        # a refusal is printed, and the next capture goes on -
         try
-            capture(client, "$(method).json", client.account_base_url, method, parameters;
-                account_did = session.did, account_handle = session.handle, headers = headers);
+            capture(client, request.name, request.host, request.method, parameters;
+                account_did = session.did, account_handle = session.handle, headers = headers,
+                most_items = request.most_items);
         catch exception
             if (isa(exception, BlueskyError) == false)
                 rethrow();
             end
-            println(rpad("$(method).json", 60), "  refused: ", sprint(showerror, exception));
+            println(rpad(request.name, 60), "  refused: ", sprint(showerror, exception));
         end
     end
 

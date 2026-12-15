@@ -12,6 +12,9 @@ Endpoint model for the Bluesky method `com.atproto.server.checkAccountStatus`,
 `GET /xrpc/com.atproto.server.checkAccountStatus` at the account's host, with the token of the signed-in account. This endpoint
 returns the state of the signed-in account's repository at its host, e.g. the number of records and of pictures and videos, as one row.
 
+### Fields
+None: the method `com.atproto.server.checkAccountStatus` takes no parameters.
+
 ### Constructors
 - `MyBlueskyServerCheckAccountStatusEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
   `build(MyBlueskyServerCheckAccountStatusEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
@@ -29,6 +32,9 @@ Endpoint model for the Bluesky method `com.atproto.server.describeServer`,
 `GET /xrpc/com.atproto.server.describeServer` at the account's host, with the token of the signed-in account. This endpoint
 returns what the account's host offers, e.g. the domains of its handles and the links to its terms, as one row.
 
+### Fields
+None: the method `com.atproto.server.describeServer` takes no parameters.
+
 ### Constructors
 - `MyBlueskyServerDescribeServerEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
   `build(MyBlueskyServerDescribeServerEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
@@ -45,6 +51,9 @@ end
 Endpoint model for the Bluesky method `com.atproto.server.getSession`,
 `GET /xrpc/com.atproto.server.getSession` at the account's host, with the token of the signed-in account. This endpoint
 returns the session of the signed-in account, its handle, DID, and email address, as one row.
+
+### Fields
+None: the method `com.atproto.server.getSession` takes no parameters.
 
 ### Constructors
 - `MyBlueskyServerGetSessionEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,

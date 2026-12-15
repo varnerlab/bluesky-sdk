@@ -57,7 +57,7 @@ end
 
 Endpoint model for the Bluesky method `app.bsky.actor.getSuggestions`,
 `GET /xrpc/app.bsky.actor.getSuggestions` at the public AppView. This endpoint
-returns accounts that Bluesky suggests following, one row per account. Without sign-in the list can be empty.
+returns accounts that Bluesky suggests following, one row per account. On 2026-12-15, the public AppView returned an empty list.
 
 ### Fields
 - `limit::Union{Nothing,Int64}`: the largest number of accounts to return, between `1` and `100`. Bluesky returns `50` when it is left out. Optional; `nothing` leaves it out of the request.
@@ -140,6 +140,9 @@ Endpoint model for the Bluesky method `app.bsky.ageassurance.getConfig`,
 `GET /xrpc/app.bsky.ageassurance.getConfig` at the public AppView. This endpoint
 returns the age-assurance rules of Bluesky for each region, as one row.
 
+### Fields
+None: the method `app.bsky.ageassurance.getConfig` takes no parameters.
+
 ### Constructors
 - `MyBlueskyAgeassuranceGetConfigEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
   `build(MyBlueskyAgeassuranceGetConfigEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
@@ -156,6 +159,9 @@ end
 Endpoint model for the Bluesky method `app.bsky.actor.getPreferences`,
 `GET /xrpc/app.bsky.actor.getPreferences` at the account's host, with the token of the signed-in account. This endpoint
 returns the settings of the signed-in account in the Bluesky app, e.g. its saved feeds and its interests, as one row with the column `preferences`, a list of settings.
+
+### Fields
+None: the method `app.bsky.actor.getPreferences` takes no parameters.
 
 ### Constructors
 - `MyBlueskyActorGetPreferencesEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,

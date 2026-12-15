@@ -1,3 +1,30 @@
+"""
+    BlueskySDK
+
+A Julia package for the read methods of Bluesky, https://bsky.app: the posts,
+feeds, accounts, follows, lists, starter packs, trends, and labels that the
+public AppView serves without sign-in; the methods that need a signed-in
+account, such as the search of posts and the timeline; and the records and
+repositories of the AT Protocol (`com.atproto`), at the account's host, at the
+server that hosts an account, and at the relay.
+
+Each Bluesky method has one model, a type whose name starts with `MyBluesky`
+and ends with `EndpointModel`. The [`build`](@ref) method makes a model from a
+`NamedTuple` and checks every value. The [`api`](@ref) method sends the request
+of a model to Bluesky and returns the answer as a `DataFrame`. The
+[`url`](@ref) method returns the address that the `api` method requests, and
+the `download` method saves the file of a method that returns a file, such as a
+whole repository.
+
+### Example
+```julia
+using BlueskySDK
+
+client = BlueskyClient();
+model = build(MyBlueskyFeedGetAuthorFeedEndpointModel, (actor = "bsky.app", limit = 100));
+posts = api(client, model);
+```
+"""
 module BlueskySDK
 
     # load external packages -

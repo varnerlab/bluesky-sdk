@@ -14,6 +14,9 @@ Endpoint model for the Bluesky method `app.bsky.unspecced.getAgeAssuranceState`,
 `GET /xrpc/app.bsky.unspecced.getAgeAssuranceState` at the account's host, with the token of the signed-in account. This endpoint
 returns the age-assurance state of the signed-in account, as one row. Bluesky's newer method is `app.bsky.ageassurance.getState`.
 
+### Fields
+None: the method `app.bsky.unspecced.getAgeAssuranceState` takes no parameters.
+
 ### Constructors
 - `MyBlueskyUnspeccedGetAgeAssuranceStateEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
   `build(MyBlueskyUnspeccedGetAgeAssuranceStateEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
@@ -352,6 +355,9 @@ Endpoint model for the Bluesky method `app.bsky.unspecced.getTaggedSuggestions`,
 `GET /xrpc/app.bsky.unspecced.getTaggedSuggestions` at the public AppView. This endpoint
 returns the accounts and the feeds that Bluesky suggests for each category, e.g. `"art"` or `"books"`, one row per suggestion.
 
+### Fields
+None: the method `app.bsky.unspecced.getTaggedSuggestions` takes no parameters.
+
 ### Constructors
 - `MyBlueskyUnspeccedGetTaggedSuggestionsEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
   `build(MyBlueskyUnspeccedGetTaggedSuggestionsEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
@@ -368,6 +374,9 @@ end
 Endpoint model for the Bluesky method `app.bsky.unspecced.getConfig`,
 `GET /xrpc/app.bsky.unspecced.getConfig` at the public AppView. This endpoint
 returns settings of the Bluesky app, as one row: `checkEmailConfirmed`, and `liveNow`, the accounts that may show that they are streaming live, with the domains of their streams.
+
+### Fields
+None: the method `app.bsky.unspecced.getConfig` takes no parameters.
 
 ### Constructors
 - `MyBlueskyUnspeccedGetConfigEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,

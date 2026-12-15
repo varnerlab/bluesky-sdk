@@ -104,7 +104,7 @@ _default_handler(::Type{MyBlueskyActorGetSuggestionsEndpointModel})::Function = 
     build(model::Type{MyBlueskyActorGetSuggestionsEndpointModel}, data::NamedTuple) -> MyBlueskyActorGetSuggestionsEndpointModel
 
 Build the endpoint model for `app.bsky.actor.getSuggestions` from `data`, and check every value.
-This endpoint returns accounts that Bluesky suggests following, one row per account. Without sign-in the list can be empty.
+This endpoint returns accounts that Bluesky suggests following, one row per account. On 2026-12-15, the public AppView returned an empty list.
 
 ### Arguments
 - `model::Type{MyBlueskyActorGetSuggestionsEndpointModel}`: the type of the model to build.

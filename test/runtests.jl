@@ -20,4 +20,5 @@ using Test
     include("signed_in.jl")
     include("graph.jl")
     include("atproto.jl")
+    include("operations.jl")
 end
