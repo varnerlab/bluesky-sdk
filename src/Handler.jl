@@ -228,6 +228,50 @@ const BLUESKY_LABELER_COLUMNS = vcat(["uri", "cid"], "creator_" .* _BLUESKY_PROF
     ["policies", "likeCount", "viewer", "indexedAt", "labels", "reasonTypes", "subjectTypes", "subjectCollections"]);
 
 """
+    BLUESKY_LABEL_COLUMNS
+
+The columns of a table of labels, in the order of Bluesky's definition of a
+label: `ver`, the version of the label format; `src`, the DID of the labeler
+that put the label; `uri`, the DID or at:// address that the label marks;
+`cid`, the version of the record that the label marks; `val`, the label, e.g.
+`"porn"`; `neg`, `true` when the label takes back an earlier label; `cts`, the
+time the label was made; `exp`, the time the label expires; and `sig`, the
+labeler's signature. The columns `cts` and `exp` hold a `DateTime` in UTC.
+"""
+const BLUESKY_LABEL_COLUMNS = ["ver", "src", "uri", "cid", "val", "neg", "cts", "exp", "sig"];
+
+"""
+    BLUESKY_RECORD_COLUMNS
+
+The columns of a table of records of a repository: `uri`, the at:// address
+of the record; `cid`, the CID of its version; and `value`, the record as
+Bluesky returned it, kept as a nested `Dict` because its fields depend on its
+type, which `value["\$type"]` names, e.g. `"app.bsky.feed.post"`.
+"""
+const BLUESKY_RECORD_COLUMNS = ["uri", "cid", "value"];
+
+"""
+    BLUESKY_REPO_COLUMNS
+
+The columns of a table of repositories: `did`, the DID of the account;
+`head`, the CID of the latest commit; `rev`, the revision of the latest
+commit; `active`, whether the account is active; and `status`, the reason
+when it is not, e.g. `"deactivated"`. The table of
+`com.atproto.sync.listReposByCollection` fills only `did`.
+"""
+const BLUESKY_REPO_COLUMNS = ["did", "head", "rev", "active", "status"];
+
+"""
+    BLUESKY_HOST_COLUMNS
+
+The columns of a table of the servers that the relay collects updates from:
+`hostname`, the name of the server; `seq`, the sequence number of a recent
+update in the server's stream of updates; `accountCount`, the number of
+accounts on the server; and `status`, e.g. `"active"`.
+"""
+const BLUESKY_HOST_COLUMNS = ["hostname", "seq", "accountCount", "status"];
+
+"""
     _time_columns(columns::Vector{String}) -> Vector{String}
 
 The columns of a table that hold a time stamp: the columns whose name ends in
@@ -552,6 +596,38 @@ function _thread_v2_rows(items::AbstractVector)::Vector{Dict{String,Any}}
     end
 
     return rows;
+end
+
+"""
+    _items_table(parsed::AbstractDict, key::String, columns::Vector{String}, time_columns::Vector{String}) -> DataFrame
+
+A table with one row for each item of the list `key` of an answer, with the
+columns `columns`. A column `a_b` holds the field `b` of the object `a` of the
+item.
+"""
+function _items_table(parsed::AbstractDict, key::String, columns::Vector{String},
+    time_columns::Vector{String})::DataFrame
+
+    rows = Dict{String,Any}[];
+    for item ∈ _items(parsed, [key])
+        push!(rows, _object_row(item, columns));
+    end
+
+    return _table(rows, columns, time_columns);
+end
+
+"""
+    _binary_handler(model::Type, body::String)
+
+The default handler of a model whose method returns a file, e.g.
+`com.atproto.sync.getRepo`. The handler refuses the answer, because a file is
+not a table; [`api`](@ref) refuses such a model before it sends the request.
+
+### Throws
+- `ArgumentError`: always, with a message that names [`download`](@ref).
+"""
+function _binary_handler(model::Type, body::String)
+    throw(_binary_error(model));
 end
 
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
@@ -1166,6 +1242,105 @@ function process_list_response_dataframe(model::Type, body::String)::DataFrame
     end
 
     return _table(rows, columns, _time_columns(columns));
+end
+
+"""
+    process_labels_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the answer of `com.atproto.label.queryLabels`, the list `labels`, into a
+table, one row per label.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per label, with the columns of [`BLUESKY_LABEL_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_labels_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+
+    return _items_table(parsed, "labels", BLUESKY_LABEL_COLUMNS, ["cts", "exp"]);
+end
+
+"""
+    process_records_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn an answer that holds records of a repository into a table, one row per
+record: the list `records` of `com.atproto.repo.listRecords`, or the one
+record of `com.atproto.repo.getRecord`.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per record, with the columns of [`BLUESKY_RECORD_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_records_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+
+    # the answer of getRecord is the record itself -
+    if (haskey(parsed, "records") == false)
+        return _table([_object_row(parsed, BLUESKY_RECORD_COLUMNS)], BLUESKY_RECORD_COLUMNS, String[]);
+    end
+
+    return _items_table(parsed, "records", BLUESKY_RECORD_COLUMNS, String[]);
+end
+
+"""
+    process_repos_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn an answer that lists repositories, the list `repos` of
+`com.atproto.sync.listRepos` or `com.atproto.sync.listReposByCollection`, into
+a table, one row per repository.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per repository, with the columns of [`BLUESKY_REPO_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_repos_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+
+    return _items_table(parsed, "repos", BLUESKY_REPO_COLUMNS, String[]);
+end
+
+"""
+    process_hosts_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the answer of `com.atproto.sync.listHosts`, the list `hosts`, into a
+table, one row per server that the relay collects updates from.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per server, with the columns of [`BLUESKY_HOST_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_hosts_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+
+    return _items_table(parsed, "hosts", BLUESKY_HOST_COLUMNS, String[]);
 end
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

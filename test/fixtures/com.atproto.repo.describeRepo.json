@@ -1,0 +1,38 @@
+{
+  "collections": [
+    "app.bsky.actor.profile",
+    "app.bsky.actor.status",
+    "app.bsky.feed.generator",
+    "app.bsky.feed.like",
+    "app.bsky.feed.post"
+  ],
+  "didDoc": {
+    "alsoKnownAs": [
+      "at://user1.test"
+    ],
+    "id": "did:plc:user1",
+    "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/multikey/v1",
+      "https://w3id.org/security/suites/secp256k1-2019/v1"
+    ],
+    "service": [
+      {
+        "type": "AtprotoPersonalDataServer",
+        "id": "#atproto_pds",
+        "serviceEndpoint": "https://puffball.us-east.host.bsky.network"
+      }
+    ],
+    "verificationMethod": [
+      {
+        "controller": "did:plc:user1",
+        "publicKeyMultibase": "zPublicKey",
+        "type": "Multikey",
+        "id": "did:plc:user1#atproto"
+      }
+    ]
+  },
+  "handle": "user1.test",
+  "handleIsCorrect": true,
+  "did": "did:plc:user1"
+}

@@ -1,0 +1,11 @@
+{
+  "labels": [
+    {
+      "cts": "2025-02-25T00:49:57.051Z",
+      "src": "did:plc:user1",
+      "ver": 1,
+      "uri": "did:plc:user2",
+      "val": "vip-protection"
+    }
+  ]
+}

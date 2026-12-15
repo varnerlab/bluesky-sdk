@@ -137,6 +137,25 @@ The name of the list in the answer of a model whose table is that list, for
 """
 function _list_key end
 
+"""
+    _file_extension(model::Type{<:AbstractBlueskyEndpointModel}) -> Union{Nothing,String}
+
+The extension of the file that a model's method returns, e.g. `".car"` for
+`com.atproto.sync.getRepo`, or `nothing` for a model whose method returns
+JSON. [`download`](@ref) saves the answer of a model with an extension, and
+[`api`](@ref) refuses that model.
+"""
+_file_extension(model::Type{<:AbstractBlueskyEndpointModel})::Union{Nothing,String} = nothing;
+
+"""
+    _binary_error(model::Type) -> ArgumentError
+
+The error of [`api`](@ref) for a model whose method returns a file.
+"""
+function _binary_error(model::Type)::ArgumentError
+    return ArgumentError("$(nameof(model)) returns a binary file. Use download(client, model, directory).");
+end
+
 # === THE THREE FACTS OF EACH MODEL ABOVE HERE =============================== #
 
 # === READING THE DATA OF A build(...) CALL BELOW HERE ======================= #

@@ -279,9 +279,10 @@ function _request(client::BlueskyClient, method::String, request_url::String,
                 return response.body;
             end
 
-            # Bluesky answered with an error. Only a 429 and a server error are worth another try -
+            # Bluesky answered with an error. Only a 429 and a server error are worth another try;
+            # a 501 says the server does not run the method, which no later try changes -
             failure = _failure(Int64(response.status), request_url, response.body);
-            if (response.status != 429 && response.status < 500)
+            if (response.status != 429 && (response.status < 500 || response.status == 501))
                 throw(failure);
             end
 
@@ -320,12 +321,13 @@ paces the request, follows a redirect, and retries a request that failed in a
 way that a later try can fix.
 
 A request is retried when Bluesky answers HTTP `429` (too many requests), when
-Bluesky answers an HTTP status of `500` or above, and when no response comes
-back. The wait before a retry of a `429` is the time until the
+Bluesky answers an HTTP status of `500` or above other than `501`, and when no
+response comes back. The wait before a retry of a `429` is the time until the
 `ratelimit-reset` header of the answer; a `429` whose reset is more than 300
 seconds away is raised at once. The wait before any other retry is the next
-entry of `client.retry_wait_seconds`. Any other status, e.g. `400`, is not
-retried.
+entry of `client.retry_wait_seconds`. Any other status is not retried: e.g.
+`400`, or `501` (Method Not Implemented), which says that the server does not
+run the method.
 
 ### Arguments
 - `client::BlueskyClient`: the client, which holds the user agent, the timeout, the pacing intervals, and the waits before the retries.
@@ -514,23 +516,23 @@ function _needs_token(client::BlueskyClient, kind::Type, host::Union{Nothing,Str
 end
 
 """
-    _get_page(client::BlueskyClient, kind::Type, request_url::String, host::Union{Nothing,String}) -> String
+    _get_bytes(client::BlueskyClient, kind::Type, request_url::String, host::Union{Nothing,String}) -> Vector{UInt8}
 
-The body of one page of an answer. A request to the account's host carries
-the token of the session; when Bluesky answers that the token has expired,
-the client refreshes the session once and repeats the request once.
+The body of one answer, as bytes. A request to the account's host carries the
+token of the session; when Bluesky answers that the token has expired, the
+client refreshes the session once and repeats the request once.
 """
-function _get_page(client::BlueskyClient, kind::Type, request_url::String,
-    host::Union{Nothing,String})::String
+function _get_bytes(client::BlueskyClient, kind::Type, request_url::String,
+    host::Union{Nothing,String})::Vector{UInt8}
 
     # a public request carries no token -
     if (_needs_token(client, kind, host) == false)
-        return String(_http_get(client, request_url));
+        return _http_get(client, request_url);
     end
 
     session = _session!(client);
     try
-        return String(_http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]));
+        return _http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]);
     catch exception
         if (isa(exception, BlueskyError) == false || in(exception.error, _TOKEN_ERRORS) == false)
             rethrow();
@@ -540,7 +542,59 @@ function _get_page(client::BlueskyClient, kind::Type, request_url::String,
     # the token expired: refresh once, and repeat the request once -
     session = _session!(client; force_refresh = true);
 
-    return String(_http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]));
+    return _http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]);
+end
+
+"""
+    _get_page(client::BlueskyClient, kind::Type, request_url::String, host::Union{Nothing,String}) -> String
+
+The body of one page of an answer, as text, from `_get_bytes(...)`.
+"""
+function _get_page(client::BlueskyClient, kind::Type, request_url::String,
+    host::Union{Nothing,String})::String
+
+    return String(_get_bytes(client, kind, request_url, host));
+end
+
+# the longest name of a file that download(...) saves, in characters -
+const _LONGEST_FILE_NAME = 200;
+
+"""
+    _file_name(model::AbstractBlueskyEndpointModel) -> String
+
+The name of the file that [`download`](@ref) saves for `model`: the method's
+name and each value of the model that is not `nothing`, in the order of the
+fields, joined by `_`, then the model's file extension. The items of a list
+are joined by `+`, and each character other than a letter, a digit, `.`, `+`,
+or `-` becomes `_`. A name longer than 200 characters is cut, and ends with
+16 characters of the SHA-256 hash of the whole name, so that two long names
+stay different.
+"""
+function _file_name(model::AbstractBlueskyEndpointModel)::String
+
+    kind = typeof(model);
+    parts = String[_method(kind)];
+    for field ∈ fieldnames(kind)
+        value = getfield(model, field);
+        if (isnothing(value) == true)
+            continue;
+        end
+        if (isa(value, AbstractVector) == true)
+            push!(parts, join(string.(value), "+"));
+        else
+            push!(parts, string(value));
+        end
+    end
+    stem = replace(join(parts, "_"), r"[^A-Za-z0-9.+-]" => "_");
+    extension = _file_extension(kind);
+
+    # a long name keeps its start and a hash of the whole name -
+    if (length(stem) + length(extension) > _LONGEST_FILE_NAME)
+        digest = first(bytes2hex(SHA.sha256(stem)), 16);
+        stem = first(stem, _LONGEST_FILE_NAME - length(extension) - length(digest) - 1) * "_" * digest;
+    end
+
+    return stem * extension;
 end
 
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
@@ -567,7 +621,7 @@ page, the method follows the cursor and joins the pages into one table.
 - `DataFrame`: the table. Its metadata holds `"next_cursor"`, the cursor of the page after the last page read, or `nothing` when there is no further page; pass it as the `cursor` of a new model to read on. The metadata also holds each top-level text, number, or `true`/`false` of the first page under its own name, e.g. `"hitsTotal"` of `app.bsky.feed.searchPosts`.
 
 ### Throws
-- `ArgumentError`: when `max_pages` is below `1`, or when `model` was never built.
+- `ArgumentError`: when `max_pages` is below `1`, when `model` was never built, or when the model's method returns a file, which [`download`](@ref) saves.
 - `BlueskyError`: when a request fails.
 - `ErrorException`: when Bluesky returns a cursor that an earlier page returned, because following that cursor would repeat the same pages without end.
 
@@ -585,6 +639,9 @@ function api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
 
     kind = typeof(model);
     name = string(nameof(kind));
+    if (isnothing(_file_extension(kind)) == false)
+        throw(_binary_error(kind));
+    end
     if (isnothing(max_pages) == false && max_pages < 1)
         throw(ArgumentError("$(name): max_pages must be at least 1, or nothing for every page, got $(max_pages)"));
     end
@@ -658,6 +715,142 @@ function api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
     end
 
     return table;
+end
+
+"""
+    download(client::BlueskyClient, model::AbstractBlueskyEndpointModel, directory::AbstractString;
+        host::Union{Nothing,String} = nothing) -> String
+
+Send the request that `model` describes, for a method that returns a file, and
+save the file in `directory`. Five models return a file, and [`api`](@ref)
+refuses them: those of `com.atproto.sync.getBlob`, `getBlocks`, `getCheckout`,
+`getRecord`, and `getRepo`.
+
+The name of the file is the method's name and the model's values, joined by
+`_`, e.g. `com.atproto.sync.getRepo_did_plc_z72i7hdynmk6r22z27h6tvur.car`. The
+items of a list are joined by `+`, and each character other than a letter, a
+digit, `.`, `+`, or `-` becomes `_`. A name longer than 200 characters is cut,
+and ends with 16 characters of the SHA-256 hash of the whole name. The file
+replaces a file of the same name.
+
+### Arguments
+- `client::BlueskyClient`: the client.
+- `model::AbstractBlueskyEndpointModel`: a model of a method that returns a file, made with [`build`](@ref).
+- `directory::AbstractString`: the directory to save the file in. The function makes the directory when it does not exist.
+- `host::Union{Nothing,String}`: a host to send the request to, in place of the account's host, e.g. the address that [`resolve_pds`](@ref) returns. A request to any other host carries no token.
+
+### Returns
+- `String`: the path of the saved file.
+
+### Throws
+- `ArgumentError`: when the model's method returns JSON, which [`api`](@ref) reads, or when `model` was never built.
+- `BlueskyError`: when the request fails.
+
+### Example
+```julia
+client = BlueskyClient();
+model = build(MyBlueskySyncGetRepoEndpointModel, (did = "did:plc:z72i7hdynmk6r22z27h6tvur",));
+path = download(client, model, "data/repos"; host = resolve_pds(client, "bsky.app"));
+```
+"""
+function Base.download(client::BlueskyClient, model::AbstractBlueskyEndpointModel, directory::AbstractString;
+    host::Union{Nothing,String} = nothing)::String
+
+    kind = typeof(model);
+    if (isnothing(_file_extension(kind)) == true)
+        throw(ArgumentError("$(nameof(kind)) returns JSON, not a file. Use api(client, model), which returns a table."));
+    end
+
+    # the address; url(...) refuses a model that was never built -
+    request_url = url(client, model; host = host);
+    bytes = _get_bytes(client, kind, request_url, host);
+
+    # write a temporary file, then rename it, so that a failed write leaves no part of a file under the name -
+    mkpath(directory);
+    path = joinpath(directory, _file_name(model));
+    temporary = path * ".part";
+    write(temporary, bytes);
+    mv(temporary, path; force = true);
+
+    return path;
+end
+
+"""
+    resolve_pds(client::BlueskyClient, actor::String) -> String
+
+The address of the server that hosts an account, its personal data server
+(PDS). Pass the address as the `host` of [`api`](@ref) or [`download`](@ref)
+to read the account's repository at that server, without sign-in.
+
+For a handle, the function first asks the public AppView for the account's DID
+with `com.atproto.identity.resolveHandle`. For a DID that starts with
+`did:plc:`, the function reads the account's DID document from the PLC
+directory at `client.plc_base_url`; for a DID that starts with `did:web:`,
+from `https://<domain>/.well-known/did.json`. The address is the
+`serviceEndpoint` of the service whose `id` ends in `#atproto_pds`.
+
+### Arguments
+- `client::BlueskyClient`: the client.
+- `actor::String`: the account, as a handle, e.g. `"bsky.app"`, or as a DID.
+
+### Returns
+- `String`: the address of the server, e.g. `"https://puffball.us-east.host.bsky.network"` for `bsky.app` on 2026-12-15.
+
+### Throws
+- `ArgumentError`: when `actor` is blank, or is a DID that starts with neither `did:plc:` nor `did:web:`.
+- `BlueskyError`: when a request fails, or when the DID document names no service whose `id` ends in `#atproto_pds`.
+
+### Example
+```julia
+client = BlueskyClient();
+host = resolve_pds(client, "bsky.app");
+model = build(MyBlueskySyncGetLatestCommitEndpointModel, (did = "did:plc:z72i7hdynmk6r22z27h6tvur",));
+commit = api(client, model; host = host);
+```
+"""
+function resolve_pds(client::BlueskyClient, actor::String)::String
+
+    name = String(strip(actor));
+    if (isempty(name) == true)
+        throw(ArgumentError("resolve_pds: actor must be a handle or a DID, got a blank text"));
+    end
+
+    # a handle names a DID, which names the document -
+    did = name;
+    if (startswith(name, "did:") == false)
+        answer = api(client, build(MyBlueskyIdentityResolveHandleEndpointModel, (handle = name,)));
+        did = String(answer.did[1]);
+    end
+
+    # the address of the DID document -
+    document_url = nothing;
+    if (startswith(did, "did:plc:") == true)
+        document_url = "$(rstrip(client.plc_base_url, '/'))/$(did)";
+    elseif (startswith(did, "did:web:") == true)
+        domain = replace(did[(length("did:web:") + 1):end], "%3A" => ":");
+        document_url = "https://$(domain)/.well-known/did.json";
+    else
+        throw(ArgumentError("resolve_pds: a DID must start with did:plc: or did:web:, got \"$(did)\""));
+    end
+
+    # the server is the service whose id ends in #atproto_pds -
+    document = JSON.parse(String(_http_get(client, document_url)));
+    services = Any[];
+    if (isa(document, AbstractDict) == true && isa(get(document, "service", nothing), AbstractVector) == true)
+        services = document["service"];
+    end
+    for service ∈ services
+        if (isa(service, AbstractDict) == false)
+            continue;
+        end
+        id = get(service, "id", nothing);
+        endpoint = get(service, "serviceEndpoint", nothing);
+        if (isa(id, AbstractString) == true && endswith(id, "#atproto_pds") == true && isa(endpoint, AbstractString) == true)
+            return String(endpoint);
+        end
+    end
+
+    throw(BlueskyError(nothing, "", document_url, "the DID document of $(did) names no service whose id ends in #atproto_pds"));
 end
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

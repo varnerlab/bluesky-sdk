@@ -19,4 +19,5 @@ using Test
     include("session.jl")
     include("signed_in.jl")
     include("graph.jl")
+    include("atproto.jl")
 end

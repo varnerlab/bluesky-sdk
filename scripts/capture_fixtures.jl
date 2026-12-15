@@ -47,6 +47,9 @@ const MEDIA_KEYS = ["avatar", "banner", "thumb", "fullsize", "playlist"];
 # a DID inside any text: did:plc: and 24 letters and digits, or did:web: and a domain -
 const DID_PATTERN = r"did:plc:[a-z2-7]{24}|did:web:[A-Za-z0-9.%_-]+(?::[A-Za-z0-9.%_-]+)*";
 
+# a value that can be base64 of other data: at least 16 characters of the two base64 alphabets -
+const BASE64_PATTERN = r"^[A-Za-z0-9+/_-]{16,}={0,2}$";
+
 # a DID with underscores in place of the colons, as in a cursor of app.bsky.graph.getFollowers -
 const UNDERSCORE_DID_PATTERN = r"did_plc_[a-z2-7]{24}";
 
@@ -202,21 +205,35 @@ function scrub_text(scrubber::Scrubber, text::String)::String
         return "account@example.test";
     end
 
-    # base64 of JSON, e.g. the cursor of a search, can hold a DID: scrub the
-    # JSON inside, and encode it again the way it was encoded -
-    if (startswith(text, "eyJ") == true && occursin('.', text) == false)
-        url_safe = occursin('-', text) || occursin('_', text);
-        standard = replace(text, '-' => '+', '_' => '/');
-        padded = standard * repeat("=", mod(-length(standard), 4));
-        inside = String(Base64.base64decode(padded));
-        encoded = Base64.base64encode(scrub_text(scrubber, inside));
-        if (url_safe == true)
-            encoded = replace(encoded, '+' => '-', '/' => '_');
+    # base64 of other data, e.g. the cursor of a search, can hold a DID: scrub
+    # the bytes inside, one character for each byte, and encode them again the
+    # way they were encoded -
+    if (occursin(BASE64_PATTERN, text) == true)
+        core = rstrip(replace(text, '-' => '+', '_' => '/'), '=');
+        bytes = nothing;
+        try
+            bytes = Base64.base64decode(core * repeat("=", mod(-length(core), 4)));
+        catch
+            bytes = nothing;
         end
-        if (endswith(text, "=") == false)
-            encoded = rstrip(encoded, '=');
+        inside = "";
+        if (isnothing(bytes) == false)
+            inside = String(map(Char, bytes));
         end
-        return String(encoded);
+        if (occursin("did:", inside) == true)
+            scrubbed_bytes = UInt8[];
+            for character ∈ scrub_text(scrubber, inside)
+                push!(scrubbed_bytes, UInt8(character));
+            end
+            encoded = Base64.base64encode(scrubbed_bytes);
+            if (occursin('-', text) == true || occursin('_', text) == true)
+                encoded = replace(encoded, '+' => '-', '/' => '_');
+            end
+            if (endswith(text, "=") == false)
+                encoded = rstrip(encoded, '=');
+            end
+            return String(encoded);
+        end
     end
 
     # an at:// address that names its account by a handle -
@@ -268,11 +285,15 @@ function scrub(scrubber::Scrubber, value)
         return value;
     end
 
-    # the DID of this object names the placeholder of its handle -
+    # the DID of this object names the placeholder of its handle, before any
+    # other key of the object, e.g. a DID document, can name the handle -
     object = Dict{String,Any}();
     did_placeholder = nothing;
     if (isa(get(value, "did", nothing), AbstractString) == true)
         did_placeholder = scrub_text(scrubber, String(value["did"]));
+        if (isa(get(value, "handle", nothing), AbstractString) == true)
+            handle_placeholder!(scrubber, String(value["handle"]), did_placeholder);
+        end
     end
 
     for key ∈ sort(collect(keys(value)))
@@ -439,6 +460,49 @@ function first_post_with(posts::Vector, count_field::String)::Dict{String,Any}
 end
 
 """
+    moderation_label(client::BlueskyClient) -> Dict{String,Any}
+
+A label that Bluesky's moderation service put on an account or a post in the
+ten most popular feeds that answer without sign-in: a `vip-protection` label
+when there is one, and otherwise the first label that does not mark adult
+content.
+"""
+function moderation_label(client::BlueskyClient)::Dict{String,Any}
+
+    moderation = "did:plc:ar7c4by46qjdydhdevvrndac";
+    adult = ["porn", "sexual", "sexual-figurative", "nudity", "graphic-media"];
+    found = Dict{String,Any}[];
+    popular = raw(client, client.public_base_url, "app.bsky.unspecced.getPopularFeedGenerators", ["limit" => 10])["feeds"];
+    for generator ∈ popular
+
+        # a feed that needs a signed-in reader, e.g. Popular with Friends, answers an error: skip it -
+        items = Any[];
+        try
+            items = raw(client, client.public_base_url, "app.bsky.feed.getFeed", ["feed" => generator["uri"], "limit" => 100])["feed"];
+        catch exception
+            if (isa(exception, BlueskyError) == false)
+                rethrow();
+            end
+        end
+        for item ∈ items
+            for label ∈ vcat(get(item["post"], "labels", []), get(item["post"]["author"], "labels", []))
+                if (label["src"] == moderation && in(label["val"], adult) == false)
+                    push!(found, label);
+                end
+            end
+        end
+    end
+
+    for label ∈ found
+        if (label["val"] == "vip-protection")
+            return label;
+        end
+    end
+
+    return found[1];
+end
+
+"""
     main() -> Nothing
 
 Capture every fixture, or the fixtures of the methods named on the command line.
@@ -595,6 +659,31 @@ function main()::Nothing
         end
     end
 
+    # the com.atproto methods: at the public AppView, at the server of bsky.app, and at the relay -
+    bsky = raw(client, public, "com.atproto.identity.resolveHandle", ["handle" => "bsky.app"])["did"];
+    bsky_pds = resolve_pds(client, bsky);
+    elsewhere = Tuple{String,String,Vector{Pair{String,Any}}}[
+        ("com.atproto.identity.resolveHandle", public, ["handle" => "bsky.app"]),
+        ("com.atproto.repo.getRecord", public, ["repo" => "bsky.app", "collection" => "app.bsky.feed.post",
+            "rkey" => String(last(split(own_posts[1]["uri"], "/")))]),
+        ("com.atproto.sync.getHead", bsky_pds, ["did" => bsky]),
+        ("com.atproto.sync.getLatestCommit", bsky_pds, ["did" => bsky]),
+        ("com.atproto.sync.getRepoStatus", bsky_pds, ["did" => bsky]),
+        ("com.atproto.sync.listBlobs", bsky_pds, ["did" => bsky, "limit" => 3]),
+        ("com.atproto.sync.listHosts", client.relay_base_url, ["limit" => 3]),
+        ("com.atproto.sync.getHostStatus", client.relay_base_url, ["hostname" => replace(bsky_pds, "https://" => "")]),
+        ("com.atproto.sync.listReposByCollection", client.relay_base_url, ["collection" => "app.bsky.feed.post", "limit" => 3])];
+    for (method, base, pairs) ∈ elsewhere
+        if (wanted("$(method).json") == true)
+            capture(client, "$(method).json", base, method, pairs);
+        end
+    end
+    if (wanted("com.atproto.label.queryLabels.json") == true)
+        label = moderation_label(client);
+        capture(client, "com.atproto.label.queryLabels.json", public, "com.atproto.label.queryLabels",
+            ["uriPatterns" => [label["uri"]], "sources" => [label["src"]], "limit" => 3]);
+    end
+
     # the methods that need sign-in, each with its parameters; the actor
     # SIGNED_IN_ACCOUNT stands for the signed-in account -
     signed_in = Pair{String,Vector{Pair{String,Any}}}[
@@ -625,7 +714,11 @@ function main()::Nothing
         "app.bsky.graph.getKnownFollowers" => ["actor" => "bsky.app", "limit" => 3],
         "app.bsky.graph.getListsWithMembership" => ["actor" => "bsky.app", "limit" => 3],
         "app.bsky.graph.getStarterPacksWithMembership" => ["actor" => "bsky.app", "limit" => 3],
-        "app.bsky.unspecced.getAtmosphereRecordView" => ["uri" => reply]];
+        "app.bsky.unspecced.getAtmosphereRecordView" => ["uri" => reply],
+        "com.atproto.repo.describeRepo" => ["repo" => "bsky.app"],
+        "com.atproto.repo.listRecords" => ["repo" => "bsky.app", "collection" => "app.bsky.feed.post", "limit" => 3],
+        "com.atproto.repo.listMissingBlobs" => ["limit" => 3],
+        "com.atproto.sync.listRepos" => ["limit" => 3]];
 
     # sign in only when the command line asks for a method that needs sign-in -
     asked = Pair{String,Vector{Pair{String,Any}}}[];

@@ -8,6 +8,7 @@ module BlueskySDK
     import Dates: DateTime, unix2datetime # the time stamps of the records, and the expiry of a session
     import Dates: Hour, Minute # the offset from UTC of a time stamp
     import DataFrames: DataFrame, metadata, metadata! # tables for the answers
+    import SHA # the hash that keeps a long file name of download(...) apart from another
 
     # load my codes -
     include("Types.jl")      # the hosts, the client, the session, the error, the hierarchy, and the models
@@ -20,8 +21,11 @@ module BlueskySDK
     include("factory/Account.jl")
     include("factory/Graph.jl")
     include("factory/Label.jl")
+    include("factory/Identity.jl")
+    include("factory/Repo.jl")
+    include("factory/Sync.jl")
     include("Handler.jl")    # the functions that turn an answer into a table
-    include("Network.jl")    # the paced HTTP calls, with retries, and api(...)
+    include("Network.jl")    # the paced HTTP calls, with retries, api(...), download(...), and resolve_pds(...)
 
     # ---------------------------------------------------------------------
     # what do we export?
@@ -30,8 +34,9 @@ module BlueskySDK
     # the client, the session, and the error -
     export BlueskyClient, BlueskySession, BlueskyError, load_client
 
-    # the verbs. build makes a model, url gives its address, api reads it -
-    export build, url, api
+    # the verbs. build makes a model, url gives its address, api reads it. The
+    # verb download(...) extends Base.download, so it needs no export -
+    export build, url, api, resolve_pds
 
     # the handlers, and the columns of their tables -
     export process_posts_response_dataframe, process_feed_response_dataframe
@@ -42,11 +47,14 @@ module BlueskySDK
     export process_bookmarks_response_dataframe, process_drafts_response_dataframe
     export process_list_items_response_dataframe, process_starter_packs_response_dataframe
     export process_trends_response_dataframe, process_labelers_response_dataframe, process_list_response_dataframe
+    export process_labels_response_dataframe, process_records_response_dataframe
+    export process_repos_response_dataframe, process_hosts_response_dataframe
     export BLUESKY_POST_COLUMNS, BLUESKY_FEED_COLUMNS, BLUESKY_ACTOR_COLUMNS, BLUESKY_THREAD_COLUMNS
     export BLUESKY_FEED_GENERATOR_COLUMNS, BLUESKY_LIKE_COLUMNS, BLUESKY_LIST_COLUMNS
     export BLUESKY_NOTIFICATION_COLUMNS, BLUESKY_NOTIFICATION_GROUP_COLUMNS, BLUESKY_BOOKMARK_COLUMNS
     export BLUESKY_DRAFT_COLUMNS, BLUESKY_LIST_ITEM_COLUMNS, BLUESKY_STARTER_PACK_COLUMNS, BLUESKY_TREND_COLUMNS
-    export BLUESKY_LABELER_COLUMNS
+    export BLUESKY_LABELER_COLUMNS, BLUESKY_LABEL_COLUMNS, BLUESKY_RECORD_COLUMNS, BLUESKY_REPO_COLUMNS
+    export BLUESKY_HOST_COLUMNS
 
     # the models of the actor group -
     export MyBlueskyActorGetProfileEndpointModel, MyBlueskyActorGetProfilesEndpointModel
@@ -101,7 +109,19 @@ module BlueskySDK
     export MyBlueskyGraphSearchStarterPacksV2EndpointModel, MyBlueskyGraphGetRelationshipsEndpointModel
 
     # the models of the label group -
-    export MyBlueskyLabelerGetServicesEndpointModel
+    export MyBlueskyLabelerGetServicesEndpointModel, MyBlueskyLabelQueryLabelsEndpointModel
+
+    # the models of the identity, repo, and sync groups -
+    export MyBlueskyIdentityResolveHandleEndpointModel
+    export MyBlueskyRepoGetRecordEndpointModel, MyBlueskyRepoDescribeRepoEndpointModel
+    export MyBlueskyRepoListRecordsEndpointModel, MyBlueskyRepoListMissingBlobsEndpointModel
+    export MyBlueskySyncGetHeadEndpointModel, MyBlueskySyncGetLatestCommitEndpointModel
+    export MyBlueskySyncGetRepoStatusEndpointModel, MyBlueskySyncListBlobsEndpointModel
+    export MyBlueskySyncListReposEndpointModel, MyBlueskySyncGetBlobEndpointModel
+    export MyBlueskySyncGetBlocksEndpointModel, MyBlueskySyncGetCheckoutEndpointModel
+    export MyBlueskySyncGetRecordEndpointModel, MyBlueskySyncGetRepoEndpointModel
+    export MyBlueskySyncListHostsEndpointModel, MyBlueskySyncGetHostStatusEndpointModel
+    export MyBlueskySyncListReposByCollectionEndpointModel
 
     # the hosts -
     export BLUESKY_PUBLIC_BASE_URL, BLUESKY_ACCOUNT_BASE_URL, BLUESKY_RELAY_BASE_URL

@@ -1,0 +1,23 @@
+{
+  "cursor": "1733244265209::did:plc:user1",
+  "repos": [
+    {
+      "rev": "3likaiu6h622u",
+      "active": true,
+      "did": "did:plc:user2",
+      "head": "bafyreid5wcod3lj2pgf2cgwh5xclzxbiankpqylketp6xuc2wpbq6a6en4"
+    },
+    {
+      "rev": "3msqdn6aq4d2q",
+      "active": true,
+      "did": "did:plc:user3",
+      "head": "bafyreih52l4joh6hxjl2znmkhcbu4fvntyw2m4lx2tfeqn34z6jl32idi4"
+    },
+    {
+      "rev": "3mwp3c2vscp2k",
+      "active": true,
+      "did": "did:plc:user1",
+      "head": "bafyreiee5vvpfxwm5o7xvase4qlysbhkrc6qrf6d4lpix3z5xad4snzjiy"
+    }
+  ]
+}

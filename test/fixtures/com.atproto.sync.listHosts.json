@@ -1,0 +1,23 @@
+{
+  "cursor": "3",
+  "hosts": [
+    {
+      "seq": 330811180,
+      "hostname": "lepista.us-west.host.bsky.network",
+      "status": "active",
+      "accountCount": 337451
+    },
+    {
+      "seq": 346645014,
+      "hostname": "blewit.us-west.host.bsky.network",
+      "status": "active",
+      "accountCount": 336898
+    },
+    {
+      "seq": 160812846,
+      "hostname": "dapperling.us-west.host.bsky.network",
+      "status": "active",
+      "accountCount": 323371
+    }
+  ]
+}

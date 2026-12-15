@@ -24,32 +24,43 @@ const AT_HANDLE = r"^at://([^/:]+\.[^/]+?)(/|$)";
 const ACCOUNT_KEYS = Dict("publicKeyMultibase" => "zPublicKey", "birthDate" => "2000-01-01T00:00:00.000Z",
     "repoCommit" => "bafyrepocommit", "repoRev" => "3aaaaaaaaaaaa", "accountCreatedAt" => "2026-01-01T00:00:00.000Z");
 
-"""
-    decoded_json(text::String) -> Union{Nothing,String}
+# a value that can be base64 of other data: at least 16 characters of the two base64 alphabets -
+const BASE64_VALUE = r"^[A-Za-z0-9+/_-]{16,}={0,2}$";
 
-The text inside a value that is base64 of JSON, such as the cursor of a
-search, or `nothing` for any other value. Such a value starts with `eyJ`, the
-base64 of `{"`, and has no dots.
 """
-function decoded_json(text::String)::Union{Nothing,String}
+    decoded_text(text::String) -> Union{Nothing,String}
 
-    if (startswith(text, "eyJ") == false || occursin('.', text) == true)
+The bytes inside a value that is base64 of other data, such as the cursor of a
+search, as a text with one character for each byte, or `nothing` for a value
+that is not base64 or whose bytes do not hold `did:`.
+"""
+function decoded_text(text::String)::Union{Nothing,String}
+
+    if (occursin(BASE64_VALUE, text) == false)
         return nothing;
     end
-    standard = replace(text, '-' => '+', '_' => '/');
-    padded = standard * repeat("=", mod(-length(standard), 4));
+    core = rstrip(replace(text, '-' => '+', '_' => '/'), '=');
+    bytes = UInt8[];
     try
-        return String(Base64.base64decode(padded));
+        bytes = Base64.base64decode(core * repeat("=", mod(-length(core), 4)));
     catch
         return nothing;
     end
+
+    # one character for each byte, so that binary data is still a text -
+    inside = String(map(Char, bytes));
+    if (occursin("did:", inside) == false)
+        return nothing;
+    end
+
+    return inside;
 end
 
 """
     private_values(value, key::String = "") -> Vector{String}
 
 Every private value found in a parsed JSON value: a DID that is not a
-placeholder, also inside a value that is base64 of JSON; a handle that is not
+placeholder, also inside a value that is base64 of other data; a handle that is not
 a placeholder, also as the account of an at:// address; an email address
 other than `account@example.test`; a token, a JSON web token of three parts;
 and a value of a key of `ACCOUNT_KEYS` other than its placeholder.
@@ -80,7 +91,7 @@ function private_values(value, key::String = "")::Vector{String}
         if (haskey(ACCOUNT_KEYS, key) == true && value != ACCOUNT_KEYS[key])
             push!(found, key);
         end
-        inside = decoded_json(String(value));
+        inside = decoded_text(String(value));
         if (isnothing(inside) == false)
             append!(found, private_values(inside, key));
         end
@@ -118,7 +129,8 @@ end
         "repoCommit": "bafyreigq4zsipbk5w3uqkbmh2w2633c4tcwudryvoqkasibktkzokruc4i", "repoRev": "3n4pvi2jlyf2a",
         "metadata": {"accountCreatedAt": "2026-03-02T16:40:49.846Z"},
         "post": "at://did:plc:user1/app.bsky.feed.post/3abc", "account": "at://user1.test", "kept": "at://handle.invalid",
-        "cursor": "did_plc_z72i7hdynmk6r22z27h6tvur", "next": "did_plc_user2"}""");
+        "cursor": "did_plc_z72i7hdynmk6r22z27h6tvur", "next": "did_plc_user2",
+        "binary": "QQAAAARkaWQ6cGxjOmV3dmk3bnh6eW91bjZ6aHhyaHM2NG9pegA", "cid": "bafyreigq4zsipbk5w3uqkbmh2w2633c4tcwudryvoqkasibktkzokruc4i"}""");
     found = private_values(raw);
     @test "handle at://someone.bsky.social" in found
     @test "publicKeyMultibase" in found
@@ -127,7 +139,8 @@ end
     @test "repoRev" in found
     @test "accountCreatedAt" in found
     @test "DID did_plc_z72i7hdynmk6r22z27h6tvur" in found
-    @test length(found) == 7
+    @test "DID did:plc:ewvi7nxzyoun6zhxrhs64oiz" in found
+    @test length(found) == 8
 end
 
 @testset "no fixture holds private data" begin

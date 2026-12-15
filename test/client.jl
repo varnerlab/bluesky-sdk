@@ -115,6 +115,27 @@ end
     end
 end
 
+@testset "a 501 is raised at once" begin
+    server, base_url, counter = counting_server(function (n, request)
+        return HTTP.Response(501, ["Content-Type" => "application/json"],
+            JSON.json(Dict("error" => "MethodNotImplemented", "message" => "Method Not Implemented")));
+    end);
+    try
+        failure = try
+            quietly(() -> BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m"));
+            nothing
+        catch exception
+            exception
+        end
+        @test failure isa BlueskyError
+        @test failure.status == 501
+        @test failure.error == "MethodNotImplemented"
+        @test counter.count == 1
+    finally
+        close(server);
+    end
+end
+
 @testset "a 400 is raised at once, with Bluesky's error name" begin
     message = "Params must have the property \"actor\"";
     server, base_url, counter = counting_server(function (n, request)

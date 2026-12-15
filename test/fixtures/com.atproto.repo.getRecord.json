@@ -1,0 +1,22 @@
+{
+  "uri": "at://did:plc:user1/app.bsky.feed.post/3n4pynjbnvs2b",
+  "cid": "bafyreigp3dvtkosk4vd6vnu4xxxw2fizhtkd4reyhcabg6zjsfnj236rcm",
+  "value": {
+    "$type": "app.bsky.feed.post",
+    "createdAt": "2026-12-15T17:40:20.060Z",
+    "reply": {
+      "parent": {
+        "uri": "at://did:plc:user2/app.bsky.feed.post/3n4pxr5l5ms2g",
+        "cid": "bafyreibhsa4kzkm2bafdsr54fkw5qse3i7sentepox65uxm4mvr543fdli"
+      },
+      "root": {
+        "uri": "at://did:plc:user1/app.bsky.feed.post/3n4pwhcnzok2b",
+        "cid": "bafyreieulnq7mrzuextxkdy2endsnevzob6hiiuy3d53jmhdh5uagbicri"
+      }
+    },
+    "langs": [
+      "en"
+    ],
+    "text": "text 1"
+  }
+}

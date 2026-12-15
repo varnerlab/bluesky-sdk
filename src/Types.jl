@@ -226,7 +226,7 @@ password from `config/credentials.toml`.
 - `public_interval_seconds::Float64`: the shortest time between two requests to the public AppView.
 - `account_interval_seconds::Float64`: the shortest time between two requests to the account's host, or to any host the client does not name, such as an account's PDS.
 - `relay_interval_seconds::Float64`: the shortest time between two requests to the relay, or to the DID directory.
-- `retry_wait_seconds::Vector{Float64}`: how long to wait before each retry of a request that failed with an HTTP status of `500` or above or with no response, and of an HTTP `429` that came without a `ratelimit-reset` header. The number of entries is the number of retries.
+- `retry_wait_seconds::Vector{Float64}`: how long to wait before each retry of a request that failed with an HTTP status of `500` or above other than `501`, or with no response, and of an HTTP `429` that came without a `ratelimit-reset` header. The number of entries is the number of retries.
 
 ### Constructors
 - `BlueskyClient(public_base_url::String, account_base_url::String, relay_base_url::String, plc_base_url::String, jetstream_url::String, handle::Union{Nothing,String}, app_password::Union{Nothing,String}, session::Union{Nothing,BlueskySession}, sign_ins::Int64, user_agent::String, timeout_seconds::Float64, public_interval_seconds::Float64, account_interval_seconds::Float64, relay_interval_seconds::Float64, retry_wait_seconds::Vector{Float64})`: returns a client with these values, unchecked.
@@ -387,3 +387,6 @@ include("types/Unspecced.jl");
 include("types/Account.jl");
 include("types/Graph.jl");
 include("types/Label.jl");
+include("types/Identity.jl");
+include("types/Repo.jl");
+include("types/Sync.jl");
