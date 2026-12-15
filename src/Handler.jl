@@ -80,9 +80,11 @@ const BLUESKY_ACTOR_COLUMNS = ["did", "handle", "displayName", "description", "p
 The columns of a table of a thread: `depth` (`0` for the post asked for,
 negative for the posts it answers, positive for the replies), `parent_uri`
 (the post that this post answers, or `missing` at the top of the thread),
-`type` (`"post"`, `"notFound"` for a deleted post, or `"blocked"` for a post
-that Bluesky does not show), then the columns of [`BLUESKY_POST_COLUMNS`](@ref),
-which are `missing` for a deleted or blocked post except `uri`.
+`type` (`"post"`, `"notFound"` for a deleted post, `"blocked"` for a post
+that Bluesky does not show, or `"noUnauthenticated"` for a post whose author
+shows it only to signed-in readers), then the columns of
+[`BLUESKY_POST_COLUMNS`](@ref), which are `missing` for any type but `"post"`
+except `uri`.
 """
 const BLUESKY_THREAD_COLUMNS = vcat(["depth", "parent_uri", "type"], BLUESKY_POST_COLUMNS);
 
@@ -170,6 +172,60 @@ thread when there are several), `langs`, `postgateEmbeddingRules`, and
 """
 const BLUESKY_DRAFT_COLUMNS = ["id", "draft_deviceId", "draft_deviceName", "draft_posts", "draft_langs",
     "draft_postgateEmbeddingRules", "draft_threadgateAllow", "createdAt", "updatedAt"];
+
+"""
+    BLUESKY_LIST_ITEM_COLUMNS
+
+The columns of a table of the members of a list: `uri`, the at:// address of
+the member's entry on the list, the 14 fields of the member's account with the
+prefix `subject_`, and `subjectOptedOut`.
+"""
+const BLUESKY_LIST_ITEM_COLUMNS = vcat(["uri"], "subject_" .* _BLUESKY_PROFILE_VIEW_FIELDS, ["subjectOptedOut"]);
+
+# the fields of the record of a starter pack, app.bsky.graph.starterpack -
+const _BLUESKY_STARTER_PACK_RECORD_FIELDS = ["name", "description", "descriptionFacets", "list", "feeds", "createdAt"];
+
+"""
+    BLUESKY_STARTER_PACK_COLUMNS
+
+The columns of a table of starter packs, the sets of accounts and feeds that
+a new account can follow at once: `uri`, `cid`, the 6 fields of the starter
+pack's record with the prefix `record_` (`name`, `description`,
+`descriptionFacets`, `list`, `feeds`, `createdAt`), the 12 fields of the
+account that made it with the prefix `creator_`, then `list`,
+`listItemsSample`, `feeds`, `listItemCount`, `joinedWeekCount`,
+`joinedAllTimeCount`, `labels`, and `indexedAt`. A method that returns the
+shorter view of a starter pack gives `missing` in `list`, `listItemsSample`,
+and `feeds`.
+"""
+const BLUESKY_STARTER_PACK_COLUMNS = vcat(["uri", "cid"], "record_" .* _BLUESKY_STARTER_PACK_RECORD_FIELDS,
+    "creator_" .* _BLUESKY_AUTHOR_FIELDS, ["list", "listItemsSample", "feeds", "listItemCount", "joinedWeekCount",
+    "joinedAllTimeCount", "labels", "indexedAt"]);
+
+"""
+    BLUESKY_TREND_COLUMNS
+
+The columns of a table of trends: `group`, the name of the list of the answer
+that the row comes from (`"trends"`, `"topics"`, or `"suggested"`), then
+`topic`, `displayName`, `description`, `link`, `startedAt`, `postCount`,
+`status`, `category`, and `actors`. A trending topic has only `topic`,
+`displayName`, `description`, and `link`; the other columns are `missing`.
+"""
+const BLUESKY_TREND_COLUMNS = ["group", "topic", "displayName", "description", "link", "startedAt", "postCount",
+    "status", "category", "actors"];
+
+"""
+    BLUESKY_LABELER_COLUMNS
+
+The columns of a table of labelers, the moderation services that put labels
+on posts and accounts: `uri`, `cid`, the 14 fields of the labeler's account
+with the prefix `creator_`, then `policies` (the labels it puts and what each
+means), `likeCount`, `viewer`, `indexedAt`, `labels`, `reasonTypes`,
+`subjectTypes`, and `subjectCollections`. Without `detailed = true`, the last
+four columns but `labels` and the column `policies` are `missing`.
+"""
+const BLUESKY_LABELER_COLUMNS = vcat(["uri", "cid"], "creator_" .* _BLUESKY_PROFILE_VIEW_FIELDS,
+    ["policies", "likeCount", "viewer", "indexedAt", "labels", "reasonTypes", "subjectTypes", "subjectCollections"]);
 
 """
     _time_columns(columns::Vector{String}) -> Vector{String}
@@ -365,8 +421,11 @@ end
     _item_kind(node) -> String
 
 The kind of an item that can stand for a post: `"post"` for a
-`threadViewPost` or a `postView`, `"notFound"` for a `notFoundPost`,
-`"blocked"` for a `blockedPost`, and `"unknown"` for any other item. The kind
+`threadViewPost`, a `postView`, or a `threadItemPost`; `"notFound"` for a
+`notFoundPost` or a `threadItemNotFound`; `"blocked"` for a `blockedPost` or a
+`threadItemBlocked`; `"noUnauthenticated"` for a `threadItemNoUnauthenticated`,
+a post whose author shows it only to signed-in readers; and `"unknown"` for
+any other item. The kind
 comes from the item's `\$type`, or from its fields when it has no `\$type`.
 """
 function _item_kind(node)::String
@@ -379,10 +438,14 @@ function _item_kind(node)::String
     if (endswith(type_name, "#threadViewPost") == true || endswith(type_name, "#postView") == true ||
         haskey(node, "post") == true)
         return "post";
-    elseif (endswith(type_name, "#notFoundPost") == true || haskey(node, "notFound") == true)
+    elseif (endswith(type_name, "#notFoundPost") == true || endswith(type_name, "#threadItemNotFound") == true ||
+        haskey(node, "notFound") == true)
         return "notFound";
-    elseif (endswith(type_name, "#blockedPost") == true || haskey(node, "blocked") == true)
+    elseif (endswith(type_name, "#blockedPost") == true || endswith(type_name, "#threadItemBlocked") == true ||
+        haskey(node, "blocked") == true)
         return "blocked";
+    elseif (endswith(type_name, "#threadItemNoUnauthenticated") == true)
+        return "noUnauthenticated";
     end
 
     return "unknown";
@@ -437,6 +500,58 @@ function _add_replies!(rows::Vector{Dict{String,Any}}, node, depth::Int64)::Noth
     end
 
     return nothing;
+end
+
+"""
+    _member_row(item, key::String, columns::Vector{String}) -> Dict{String,Any}
+
+The row of one item of `listsWithMembership` or `starterPacksWithMembership`:
+the columns of the item's `list` or `starterPack`, named by `key`, and
+`listItem_uri`, the at:// address of the entry of the account on it, or
+`missing` when the item has no entry.
+"""
+function _member_row(item, key::String, columns::Vector{String})::Dict{String,Any}
+
+    inner = missing;
+    if (isa(item, AbstractDict) == true)
+        inner = _value(item, key);
+    end
+    row = _object_row(inner, columns);
+    row["listItem_uri"] = _object_row(item, ["listItem_uri"])["listItem_uri"];
+
+    return row;
+end
+
+"""
+    _thread_v2_rows(items::AbstractVector) -> Vector{Dict{String,Any}}
+
+The rows of a thread of `app.bsky.unspecced.getPostThreadV2`, a list of items
+in the order the Bluesky app shows them, each with its `depth`. The post that
+an item answers is the nearest item above it whose depth is one lower.
+"""
+function _thread_v2_rows(items::AbstractVector)::Vector{Dict{String,Any}}
+
+    rows = Dict{String,Any}[];
+    latest_at_depth = Dict{Int64,Any}();
+    for item ∈ items
+        if (isa(item, AbstractDict) == false)
+            continue;
+        end
+
+        # the item, at its depth, below the nearest item one level up -
+        depth = Int64(_value(item, "depth"));
+        uri = _value(item, "uri");
+        row = _thread_row(_value(item, "value"), depth, get(latest_at_depth, depth - 1, missing));
+
+        # an item that is not a post keeps its address in the item, not in its value -
+        if (ismissing(row["uri"]) == true)
+            row["uri"] = uri;
+        end
+        push!(rows, row);
+        latest_at_depth[depth] = uri;
+    end
+
+    return rows;
 end
 
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
@@ -557,11 +672,14 @@ end
 """
     process_thread_response_dataframe(model::Type, body::String) -> DataFrame
 
-Turn the thread of `app.bsky.feed.getPostThread` into a table, one row per
-item, from the top of the thread down. The post asked for has depth `0`. Each
+Turn the thread of `app.bsky.feed.getPostThread`, or of
+`app.bsky.unspecced.getPostThreadV2`, into a table, one row per item, from the
+top of the thread down. The post asked for has depth `0`. Each
 post it answers has a depth one lower than the post below it, and each reply a
 depth one higher than the post it answers; the replies follow their post,
 depth first. A deleted or blocked post is a row with its `uri` and its type.
+The second version of a thread gives each item's depth, and keeps the order of
+its items.
 
 ### Arguments
 - `model::Type`: the type of the model whose answer this is.
@@ -578,6 +696,13 @@ function process_thread_response_dataframe(model::Type, body::String)::DataFrame
     parsed = _parse_object(body, model);
     anchor = _value(parsed, "thread");
     rows = Dict{String,Any}[];
+
+    # the second version: a list of items, each with its depth -
+    if (isa(anchor, AbstractVector) == true)
+        rows = _thread_v2_rows(anchor);
+        return _table(rows, BLUESKY_THREAD_COLUMNS, _time_columns(BLUESKY_THREAD_COLUMNS));
+    end
+
     if (isa(anchor, AbstractDict) == false)
         return _table(rows, BLUESKY_THREAD_COLUMNS, _time_columns(BLUESKY_THREAD_COLUMNS));
     end
@@ -704,14 +829,17 @@ end
     process_lists_response_dataframe(model::Type, body::String) -> DataFrame
 
 Turn an answer that holds lists of accounts, the list `lists`, into a table,
-one row per list.
+one row per list. For `listsWithMembership`, the answer of
+`app.bsky.graph.getListsWithMembership`, each row is the item's list, and the
+table adds the column `listItem_uri`, the at:// address of the entry of the
+account on the list, or `missing` when the account is not on it.
 
 ### Arguments
 - `model::Type`: the type of the model whose answer this is.
 - `body::String`: the JSON text of one page of the answer.
 
 ### Returns
-- `DataFrame`: one row per list, with the columns of [`BLUESKY_LIST_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+- `DataFrame`: one row per list, with the columns of [`BLUESKY_LIST_COLUMNS`](@ref), and `listItem_uri` for `listsWithMembership`. An empty list gives zero rows with the same columns.
 
 ### Throws
 - `ErrorException`: when the answer is not a JSON object.
@@ -720,6 +848,16 @@ function process_lists_response_dataframe(model::Type, body::String)::DataFrame
 
     parsed = _parse_object(body, model);
     rows = Dict{String,Any}[];
+
+    # each item holds a list and the entry of the account on it -
+    if (haskey(parsed, "listsWithMembership") == true)
+        columns = vcat(BLUESKY_LIST_COLUMNS, ["listItem_uri"]);
+        for item ∈ _items(parsed, ["listsWithMembership"])
+            push!(rows, _member_row(item, "list", BLUESKY_LIST_COLUMNS));
+        end
+        return _table(rows, columns, _time_columns(columns));
+    end
+
     for list ∈ _items(parsed, ["lists"])
         push!(rows, _object_row(list, BLUESKY_LIST_COLUMNS));
     end
@@ -857,6 +995,177 @@ function process_drafts_response_dataframe(model::Type, body::String)::DataFrame
     end
 
     return _table(rows, BLUESKY_DRAFT_COLUMNS, _time_columns(BLUESKY_DRAFT_COLUMNS));
+end
+
+"""
+    process_list_items_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the members of a list, the list `items` of `app.bsky.graph.getList`, into
+a table, one row per member.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per member, with the columns of [`BLUESKY_LIST_ITEM_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_list_items_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for item ∈ _items(parsed, ["items"])
+        push!(rows, _object_row(item, BLUESKY_LIST_ITEM_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_LIST_ITEM_COLUMNS, _time_columns(BLUESKY_LIST_ITEM_COLUMNS));
+end
+
+"""
+    process_starter_packs_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn an answer that holds starter packs into a table, one row per starter
+pack: the list `starterPacks`, or the one starter pack `starterPack` of
+`app.bsky.graph.getStarterPack`. For `starterPacksWithMembership`, the answer
+of `app.bsky.graph.getStarterPacksWithMembership`, each row is the item's
+starter pack, and the table adds the column `listItem_uri`, the at:// address
+of the entry of the account in the starter pack, or `missing` when the
+account is not in it.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per starter pack, with the columns of [`BLUESKY_STARTER_PACK_COLUMNS`](@ref), and `listItem_uri` for `starterPacksWithMembership`. An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_starter_packs_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+
+    # each item holds a starter pack and the entry of the account in it -
+    if (haskey(parsed, "starterPacksWithMembership") == true)
+        columns = vcat(BLUESKY_STARTER_PACK_COLUMNS, ["listItem_uri"]);
+        for item ∈ _items(parsed, ["starterPacksWithMembership"])
+            push!(rows, _member_row(item, "starterPack", BLUESKY_STARTER_PACK_COLUMNS));
+        end
+        return _table(rows, columns, _time_columns(columns));
+    end
+
+    # a list of starter packs, or the one starter pack of the answer -
+    packs = _items(parsed, ["starterPacks"]);
+    one_pack = _value(parsed, "starterPack");
+    if (isempty(packs) == true && isa(one_pack, AbstractDict) == true)
+        packs = Any[one_pack];
+    end
+    for pack ∈ packs
+        push!(rows, _object_row(pack, BLUESKY_STARTER_PACK_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_STARTER_PACK_COLUMNS, _time_columns(BLUESKY_STARTER_PACK_COLUMNS));
+end
+
+"""
+    process_trends_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn an answer that holds trends into a table, one row per trend: the list
+`trends` of `app.bsky.unspecced.getTrends`, or the lists `topics` and
+`suggested` of `app.bsky.unspecced.getTrendingTopics`, in that order. The
+column `group` holds the name of the list that each row comes from.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of the answer.
+
+### Returns
+- `DataFrame`: one row per trend, with the columns of [`BLUESKY_TREND_COLUMNS`](@ref). Empty lists give zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_trends_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for group ∈ ["trends", "topics", "suggested"]
+        for trend ∈ _items(parsed, [group])
+            row = _object_row(trend, BLUESKY_TREND_COLUMNS);
+            row["group"] = group;
+            push!(rows, row);
+        end
+    end
+
+    return _table(rows, BLUESKY_TREND_COLUMNS, _time_columns(BLUESKY_TREND_COLUMNS));
+end
+
+"""
+    process_labelers_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the labelers of `app.bsky.labeler.getServices`, the list `views`, into a
+table, one row per labeler.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of the answer.
+
+### Returns
+- `DataFrame`: one row per labeler, with the columns of [`BLUESKY_LABELER_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_labelers_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for labeler ∈ _items(parsed, ["views"])
+        push!(rows, _object_row(labeler, BLUESKY_LABELER_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_LABELER_COLUMNS, _time_columns(BLUESKY_LABELER_COLUMNS));
+end
+
+"""
+    process_list_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the list of an answer into a table, one row per item. The list is the one
+that the model's method names, from `_list_key(model)`, e.g. `relationships`
+of `app.bsky.graph.getRelationships`; the columns are those of
+`_columns(model)`. A column `a_b` holds the field `b` of the object `a` of the
+item. An item that is a text fills the first column, and leaves the others
+`missing`.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per item, with the model's columns. An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_list_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    columns = _columns(model);
+    rows = Dict{String,Any}[];
+    for item ∈ _items(parsed, [_list_key(model)])
+        row = _object_row(item, columns);
+        if (isa(item, AbstractString) == true)
+            row[columns[1]] = String(item);
+        end
+        push!(rows, row);
+    end
+
+    return _table(rows, columns, _time_columns(columns));
 end
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

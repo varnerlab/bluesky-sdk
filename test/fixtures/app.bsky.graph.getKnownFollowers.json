@@ -1,0 +1,196 @@
+{
+  "subject": {
+    "indexedAt": "2026-12-10T19:41:59.347Z",
+    "createdAt": "2023-04-12T04:53:57.057Z",
+    "description": "description 4",
+    "handle": "user2.test",
+    "did": "did:plc:user2",
+    "verification": {
+      "verifiedStatus": "none",
+      "verifications": [],
+      "trustedVerifierStatus": "valid"
+    },
+    "avatar": "https://cdn.example.test/avatar/4",
+    "viewer": {
+      "mutedOnlyReposts": false,
+      "mutedOnlyQuoteposts": false,
+      "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvhzrb2w2k",
+      "blockedBy": false,
+      "muted": false
+    },
+    "banner": "https://cdn.example.test/banner/3",
+    "displayName": "displayName 4",
+    "status": {
+      "record": {
+        "$type": "app.bsky.actor.status",
+        "createdAt": "2026-10-20T16:00:37.680Z",
+        "embed": {
+          "$type": "app.bsky.embed.external",
+          "external": {
+            "$type": "app.bsky.embed.external#external",
+            "thumb": {
+              "$type": "blob",
+              "mimeType": "image/jpeg",
+              "ref": {
+                "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+              },
+              "size": 195438
+            },
+            "description": "description 5",
+            "title": "title 1",
+            "uri": "https://stream.place/niedermeyer.online"
+          }
+        },
+        "status": "app.bsky.actor.status#live",
+        "durationMinutes": 60
+      },
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false,
+      "uri": "at://did:plc:user2/app.bsky.actor.status/self",
+      "embed": {
+        "$type": "app.bsky.embed.external#view",
+        "external": {
+          "thumb": "https://cdn.example.test/thumb/1",
+          "description": "description 5",
+          "title": "title 1",
+          "uri": "https://stream.place/niedermeyer.online"
+        }
+      },
+      "status": "app.bsky.actor.status#live",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "labels": []
+    },
+    "associated": {
+      "activitySubscription": {
+        "allowSubscriptions": "followers"
+      },
+      "chat": {
+        "allowIncoming": "none"
+      }
+    },
+    "labels": []
+  },
+  "cursor": "eyJnIjoiZ2VuLTE3OTczNTQ1MjkiLCJwIjozfQ",
+  "followers": [
+    {
+      "indexedAt": "2026-06-01T15:17:55.266Z",
+      "createdAt": "2023-05-02T20:04:45.133Z",
+      "description": "description 1",
+      "handle": "user1.test",
+      "did": "did:plc:user1",
+      "verification": {
+        "verifiedStatus": "valid",
+        "verifications": [
+          {
+            "createdAt": "2025-04-21T10:47:05.956Z",
+            "isValid": true,
+            "issuerDisplayName": "Bluesky",
+            "uri": "at://did:plc:user2/app.bsky.graph.verification/3lndpuhmhal2i",
+            "issuer": "did:plc:user2",
+            "issuerHandle": "bsky.app"
+          }
+        ],
+        "trustedVerifierStatus": "none"
+      },
+      "avatar": "https://cdn.example.test/avatar/1",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgxyhxq2k",
+        "blockedBy": false,
+        "muted": false
+      },
+      "displayName": "displayName 1",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-10-23T16:38:32.337Z",
+      "createdAt": "2024-11-07T17:42:28.091Z",
+      "description": "description 2",
+      "handle": "user3.test",
+      "did": "did:plc:user3",
+      "verification": {
+        "verifiedStatus": "valid",
+        "verifications": [
+          {
+            "createdAt": "2025-04-21T10:45:06.631Z",
+            "isValid": true,
+            "issuerDisplayName": "Bluesky",
+            "uri": "at://did:plc:user2/app.bsky.graph.verification/3lndpqvsw342u",
+            "issuer": "did:plc:user2",
+            "issuerHandle": "bsky.app"
+          }
+        ],
+        "trustedVerifierStatus": "none"
+      },
+      "avatar": "https://cdn.example.test/avatar/2",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgwc2q32k",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/1",
+      "displayName": "displayName 2",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowGroupInvites": "none",
+          "allowIncoming": "none"
+        }
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-10-09T15:56:35.162Z",
+      "createdAt": "2023-04-28T03:03:20.749Z",
+      "description": "description 3",
+      "handle": "user4.test",
+      "did": "did:plc:user4",
+      "verification": {
+        "verifiedStatus": "valid",
+        "verifications": [
+          {
+            "createdAt": "2025-04-30T22:58:31.827Z",
+            "isValid": true,
+            "issuerDisplayName": "Bluesky",
+            "uri": "at://did:plc:user2/app.bsky.graph.verification/3lo2vhmz7gf2f",
+            "issuer": "did:plc:user2",
+            "issuerHandle": "bsky.app"
+          }
+        ],
+        "trustedVerifierStatus": "none"
+      },
+      "avatar": "https://cdn.example.test/avatar/3",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgwc2pk2k",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/2",
+      "displayName": "displayName 3",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "labels": []
+    }
+  ]
+}

@@ -19,6 +19,7 @@ module BlueskySDK
     include("factory/Unspecced.jl")
     include("factory/Account.jl")
     include("factory/Graph.jl")
+    include("factory/Label.jl")
     include("Handler.jl")    # the functions that turn an answer into a table
     include("Network.jl")    # the paced HTTP calls, with retries, and api(...)
 
@@ -39,10 +40,13 @@ module BlueskySDK
     export process_object_response_dataframe, process_lists_response_dataframe
     export process_notifications_response_dataframe, process_notification_groups_response_dataframe
     export process_bookmarks_response_dataframe, process_drafts_response_dataframe
+    export process_list_items_response_dataframe, process_starter_packs_response_dataframe
+    export process_trends_response_dataframe, process_labelers_response_dataframe, process_list_response_dataframe
     export BLUESKY_POST_COLUMNS, BLUESKY_FEED_COLUMNS, BLUESKY_ACTOR_COLUMNS, BLUESKY_THREAD_COLUMNS
     export BLUESKY_FEED_GENERATOR_COLUMNS, BLUESKY_LIKE_COLUMNS, BLUESKY_LIST_COLUMNS
     export BLUESKY_NOTIFICATION_COLUMNS, BLUESKY_NOTIFICATION_GROUP_COLUMNS, BLUESKY_BOOKMARK_COLUMNS
-    export BLUESKY_DRAFT_COLUMNS
+    export BLUESKY_DRAFT_COLUMNS, BLUESKY_LIST_ITEM_COLUMNS, BLUESKY_STARTER_PACK_COLUMNS, BLUESKY_TREND_COLUMNS
+    export BLUESKY_LABELER_COLUMNS
 
     # the models of the actor group -
     export MyBlueskyActorGetProfileEndpointModel, MyBlueskyActorGetProfilesEndpointModel
@@ -70,6 +74,15 @@ module BlueskySDK
     # the models of the unspecced group -
     export MyBlueskyUnspeccedGetAgeAssuranceStateEndpointModel
     export MyBlueskyUnspeccedGetSuggestedOnboardingUsersEndpointModel, MyBlueskyUnspeccedGetSuggestedUsersEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedUsersForDiscoverEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedUsersForExploreEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedUsersForSeeMoreEndpointModel
+    export MyBlueskyUnspeccedGetOnboardingSuggestedStarterPacksEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedStarterPacksEndpointModel, MyBlueskyUnspeccedGetPopularFeedGeneratorsEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedFeedsEndpointModel, MyBlueskyUnspeccedGetPostThreadV2EndpointModel
+    export MyBlueskyUnspeccedGetPostThreadOtherV2EndpointModel, MyBlueskyUnspeccedGetTrendsEndpointModel
+    export MyBlueskyUnspeccedGetTrendingTopicsEndpointModel, MyBlueskyUnspeccedGetTaggedSuggestionsEndpointModel
+    export MyBlueskyUnspeccedGetConfigEndpointModel, MyBlueskyUnspeccedGetAtmosphereRecordViewEndpointModel
 
     # the models of the account group -
     export MyBlueskyServerCheckAccountStatusEndpointModel, MyBlueskyServerDescribeServerEndpointModel
@@ -79,6 +92,16 @@ module BlueskySDK
     # the models of the graph group -
     export MyBlueskyGraphGetBlocksEndpointModel, MyBlueskyGraphGetMutesEndpointModel
     export MyBlueskyGraphGetListBlocksEndpointModel, MyBlueskyGraphGetListMutesEndpointModel
+    export MyBlueskyGraphGetFollowersEndpointModel, MyBlueskyGraphGetFollowsEndpointModel
+    export MyBlueskyGraphGetKnownFollowersEndpointModel, MyBlueskyGraphGetSuggestedFollowsByActorEndpointModel
+    export MyBlueskyGraphGetListsEndpointModel, MyBlueskyGraphGetListsWithMembershipEndpointModel
+    export MyBlueskyGraphGetListEndpointModel, MyBlueskyGraphGetActorStarterPacksEndpointModel
+    export MyBlueskyGraphGetStarterPackEndpointModel, MyBlueskyGraphGetStarterPacksEndpointModel
+    export MyBlueskyGraphGetStarterPacksWithMembershipEndpointModel, MyBlueskyGraphSearchStarterPacksEndpointModel
+    export MyBlueskyGraphSearchStarterPacksV2EndpointModel, MyBlueskyGraphGetRelationshipsEndpointModel
+
+    # the models of the label group -
+    export MyBlueskyLabelerGetServicesEndpointModel
 
     # the hosts -
     export BLUESKY_PUBLIC_BASE_URL, BLUESKY_ACCOUNT_BASE_URL, BLUESKY_RELAY_BASE_URL

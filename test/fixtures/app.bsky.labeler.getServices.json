@@ -1,0 +1,129 @@
+{
+  "views": [
+    {
+      "$type": "app.bsky.labeler.defs#labelerViewDetailed",
+      "indexedAt": "2026-11-12T18:13:51.172Z",
+      "likeCount": 1003,
+      "policies": {
+        "labelValues": [
+          "!hide",
+          "!warn",
+          "porn",
+          "sexual",
+          "nudity"
+        ],
+        "labelValueDefinitions": [
+          {
+            "severity": "inform",
+            "blurs": "content",
+            "defaultSetting": "hide",
+            "adultOnly": false,
+            "identifier": "spam",
+            "locales": [
+              {
+                "lang": "en",
+                "description": "description 2",
+                "name": "name 1"
+              }
+            ]
+          },
+          {
+            "severity": "inform",
+            "blurs": "none",
+            "defaultSetting": "hide",
+            "adultOnly": false,
+            "identifier": "impersonation",
+            "locales": [
+              {
+                "lang": "en",
+                "description": "description 3",
+                "name": "name 2"
+              }
+            ]
+          },
+          {
+            "severity": "alert",
+            "blurs": "content",
+            "defaultSetting": "hide",
+            "adultOnly": false,
+            "identifier": "scam",
+            "locales": [
+              {
+                "lang": "en",
+                "description": "description 4",
+                "name": "name 3"
+              }
+            ]
+          },
+          {
+            "severity": "alert",
+            "blurs": "content",
+            "defaultSetting": "warn",
+            "adultOnly": false,
+            "identifier": "intolerant",
+            "locales": [
+              {
+                "lang": "en",
+                "description": "description 5",
+                "name": "name 4"
+              }
+            ]
+          },
+          {
+            "severity": "alert",
+            "blurs": "content",
+            "defaultSetting": "warn",
+            "adultOnly": true,
+            "identifier": "self-harm",
+            "locales": [
+              {
+                "lang": "en",
+                "description": "description 6",
+                "name": "name 5"
+              }
+            ]
+          }
+        ]
+      },
+      "reasonTypes": [
+        "com.atproto.moderation.defs#reasonAppeal",
+        "tools.ozone.report.defs#reasonAppeal",
+        "tools.ozone.report.defs#reasonViolenceAnimal",
+        "tools.ozone.report.defs#reasonViolenceThreats",
+        "tools.ozone.report.defs#reasonViolenceGraphicContent"
+      ],
+      "creator": {
+        "indexedAt": "2024-03-19T17:14:40.208Z",
+        "createdAt": "2023-04-11T17:29:51.242Z",
+        "description": "description 1",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "verification": {
+          "verifiedStatus": "valid",
+          "verifications": [
+            {
+              "createdAt": "2025-05-19T20:46:59.734Z",
+              "isValid": true,
+              "issuerDisplayName": "Bluesky",
+              "uri": "at://did:plc:user2/app.bsky.graph.verification/3lpkgxwe3gm2m",
+              "issuer": "did:plc:user2",
+              "issuerHandle": "bsky.app"
+            }
+          ],
+          "trustedVerifierStatus": "none"
+        },
+        "associated": {
+          "labeler": true,
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user1",
+        "labels": []
+      },
+      "uri": "at://did:plc:user1/app.bsky.labeler.service/self",
+      "cid": "bafyreih7vxa37vmdu4sc2mzeg2vnupjxu73seftnrdz72jqa2i5wrurnke",
+      "labels": []
+    }
+  ]
+}

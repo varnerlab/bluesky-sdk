@@ -35,14 +35,20 @@ const FIXTURE_DIR = joinpath(@__DIR__, "..", "test", "fixtures");
 const MOST_ITEMS = 5;
 const MOST_BYTES = 40_000;
 
+# the value of a parameter that stands for the signed-in account -
+const SIGNED_IN_ACCOUNT = "<the signed-in account>";
+
 # the keys whose text is replaced by "<key> <N>" -
-const TEXT_KEYS = ["displayName", "description", "text", "alt", "title", "pronouns", "website"];
+const TEXT_KEYS = ["displayName", "description", "text", "alt", "title", "pronouns", "website", "name"];
 
 # the keys whose link to an image or a video is replaced by a placeholder link -
 const MEDIA_KEYS = ["avatar", "banner", "thumb", "fullsize", "playlist"];
 
 # a DID inside any text: did:plc: and 24 letters and digits, or did:web: and a domain -
 const DID_PATTERN = r"did:plc:[a-z2-7]{24}|did:web:[A-Za-z0-9.%_-]+(?::[A-Za-z0-9.%_-]+)*";
+
+# a DID with underscores in place of the colons, as in a cursor of app.bsky.graph.getFollowers -
+const UNDERSCORE_DID_PATTERN = r"did_plc_[a-z2-7]{24}";
 
 # a text that is an email address, and a text that is a token -
 const EMAIL_PATTERN = r"^[^@\s/]+@[^@\s/]+\.[A-Za-z]{2,}$";
@@ -227,6 +233,13 @@ function scrub_text(scrubber::Scrubber, text::String)::String
         scrubbed = replace(scrubbed, did => did_placeholder!(scrubber, did));
     end
 
+    # a DID with underscores gets the placeholder of the same DID with colons -
+    for found ∈ collect(eachmatch(UNDERSCORE_DID_PATTERN, scrubbed))
+        did = replace(String(found.match), "_" => ":");
+        placeholder = replace(did_placeholder!(scrubber, did), ":" => "_");
+        scrubbed = replace(scrubbed, String(found.match) => placeholder);
+    end
+
     return scrubbed;
 end
 
@@ -283,17 +296,17 @@ function scrub(scrubber::Scrubber, value)
 end
 
 """
-    trim(value) -> Any
+    trim(value, most_items::Int = MOST_ITEMS) -> Any
 
 A copy of a parsed JSON value with every list, at any depth, cut to its first
-`MOST_ITEMS` items.
+`most_items` items.
 """
-function trim(value)
+function trim(value, most_items::Int = MOST_ITEMS)
 
     if (isa(value, AbstractVector) == true)
         items = Any[];
-        for item ∈ value[1:min(end, MOST_ITEMS)]
-            push!(items, trim(item));
+        for item ∈ value[1:min(end, most_items)]
+            push!(items, trim(item, most_items));
         end
         return items;
     end
@@ -301,7 +314,7 @@ function trim(value)
     if (isa(value, AbstractDict) == true)
         object = Dict{String,Any}();
         for (key, item) ∈ value
-            object[key] = trim(item);
+            object[key] = trim(item, most_items);
         end
         return object;
     end
@@ -333,16 +346,17 @@ end
 """
     capture(client::BlueskyClient, name::String, base_url::String, method::String,
         pairs::Vector{<:Pair}; account_did = nothing, account_handle = nothing,
-        headers = Pair{String,String}[]) -> Dict{String,Any}
+        headers = Pair{String,String}[], most_items = MOST_ITEMS) -> Dict{String,Any}
 
-Request `method` at `base_url` with the parameters `pairs`, write the trimmed
-and scrubbed answer to `test/fixtures/<name>`, and return the answer as Bluesky
-sent it, so that a later capture can take its inputs from the answer.
+Request `method` at `base_url` with the parameters `pairs`, write the answer,
+with each list cut to `most_items` items and every private value scrubbed, to
+`test/fixtures/<name>`, and return the answer as Bluesky sent it, so that a
+later capture can take its inputs from the answer.
 """
 function capture(client::BlueskyClient, name::String, base_url::String, method::String,
     pairs::Vector{<:Pair}; account_did::Union{Nothing,String} = nothing,
     account_handle::Union{Nothing,String} = nothing,
-    headers::Vector{Pair{String,String}} = Pair{String,String}[])::Dict{String,Any}
+    headers::Vector{Pair{String,String}} = Pair{String,String}[], most_items::Int = MOST_ITEMS)::Dict{String,Any}
 
     address = "$(base_url)/xrpc/$(method)";
     query = query_string(pairs);
@@ -352,7 +366,7 @@ function capture(client::BlueskyClient, name::String, base_url::String, method::
 
     body = BlueskySDK._http_get(client, address; headers = headers);
     answer = JSON.parse(String(body));
-    saved = scrub(new_scrubber(account_did, account_handle), trim(answer));
+    saved = scrub(new_scrubber(account_did, account_handle), trim(answer, most_items));
 
     path = joinpath(FIXTURE_DIR, name);
     open(path, "w") do io
@@ -537,13 +551,58 @@ function main()::Nothing
             ["url" => "https://docs.bsky.app/blog"]);
     end
 
-    # the methods that need sign-in, each with its parameters -
+    # the inputs of the starter-pack methods: starter packs about economics -
+    packs = raw(client, public, "app.bsky.graph.searchStarterPacks", ["q" => "economics", "limit" => 3])["starterPacks"];
+    reply = first_post_with(replies, "replyCount")["uri"];
+    atproto = raw(client, public, "app.bsky.actor.getProfile", ["actor" => "atproto.com"])["did"];
+
+    # the other public methods, each with its parameters -
+    others = Pair{String,Vector{Pair{String,Any}}}[
+        "app.bsky.graph.getFollowers" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getFollows" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getSuggestedFollowsByActor" => ["actor" => "bsky.app"],
+        "app.bsky.unspecced.getSuggestedUsersForDiscover" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedUsersForExplore" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedUsersForSeeMore" => ["limit" => 3],
+        "app.bsky.graph.getLists" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getList" => ["list" => lists[1]["uri"], "limit" => 3],
+        "app.bsky.graph.getActorStarterPacks" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getStarterPack" => ["starterPack" => packs[1]["uri"]],
+        "app.bsky.graph.getStarterPacks" => ["uris" => [packs[1]["uri"], packs[2]["uri"]]],
+        "app.bsky.graph.searchStarterPacks" => ["q" => "economics", "limit" => 3],
+        "app.bsky.graph.searchStarterPacksV2" => ["q" => "economics", "limit" => 3],
+        "app.bsky.unspecced.getOnboardingSuggestedStarterPacks" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedStarterPacks" => ["limit" => 3],
+        "app.bsky.unspecced.getPopularFeedGenerators" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedFeeds" => ["limit" => 3],
+        "app.bsky.unspecced.getPostThreadV2" => ["anchor" => reply, "below" => 1],
+        "app.bsky.unspecced.getPostThreadOtherV2" => ["anchor" => reply],
+        "app.bsky.unspecced.getTrends" => ["limit" => 3],
+        "app.bsky.unspecced.getTrendingTopics" => ["limit" => 3],
+        "app.bsky.labeler.getServices" => ["dids" => ["did:plc:ar7c4by46qjdydhdevvrndac"], "detailed" => true],
+        "app.bsky.graph.getRelationships" => ["actor" => "bsky.app", "others" => [atproto, "no-such-account-xyz.bsky.social"]],
+        "app.bsky.unspecced.getTaggedSuggestions" => Pair{String,Any}[],
+        "app.bsky.unspecced.getConfig" => Pair{String,Any}[]];
+    for (method, pairs) ∈ others
+        if (wanted("$(method).json") == true)
+
+            # a thread keeps up to 10 items, so that its replies follow its parents -
+            most_items = MOST_ITEMS;
+            if (method == "app.bsky.unspecced.getPostThreadV2")
+                most_items = 10;
+            end
+            capture(client, "$(method).json", public, method, pairs; most_items = most_items);
+        end
+    end
+
+    # the methods that need sign-in, each with its parameters; the actor
+    # SIGNED_IN_ACCOUNT stands for the signed-in account -
     signed_in = Pair{String,Vector{Pair{String,Any}}}[
         "app.bsky.feed.searchPosts" => ["q" => "inflation", "since" => "2026-12-08T14:00:00Z",
             "until" => "2026-12-08T15:00:00Z", "limit" => 5],
         "app.bsky.feed.searchPostsV2" => ["query" => "inflation", "limit" => 5],
         "app.bsky.feed.getTimeline" => ["limit" => 3],
-        "app.bsky.feed.getActorLikes" => ["actor" => "", "limit" => 3],
+        "app.bsky.feed.getActorLikes" => ["actor" => SIGNED_IN_ACCOUNT, "limit" => 3],
         "app.bsky.actor.getPreferences" => Pair{String,Any}[],
         "app.bsky.notification.getPreferences" => Pair{String,Any}[],
         "app.bsky.notification.getUnreadCount" => Pair{String,Any}[],
@@ -562,7 +621,11 @@ function main()::Nothing
         "app.bsky.notification.listNotifications" => ["limit" => 3],
         "app.bsky.notification.getGroupedNotifications" => ["limit" => 3],
         "app.bsky.bookmark.getBookmarks" => ["limit" => 3],
-        "app.bsky.draft.getDrafts" => ["limit" => 3]];
+        "app.bsky.draft.getDrafts" => ["limit" => 3],
+        "app.bsky.graph.getKnownFollowers" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getListsWithMembership" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.graph.getStarterPacksWithMembership" => ["actor" => "bsky.app", "limit" => 3],
+        "app.bsky.unspecced.getAtmosphereRecordView" => ["uri" => reply]];
 
     # sign in only when the command line asks for a method that needs sign-in -
     asked = Pair{String,Vector{Pair{String,Any}}}[];
@@ -581,7 +644,7 @@ function main()::Nothing
     for (method, pairs) ∈ asked
         parameters = Pair{String,Any}[];
         for (key, value) ∈ pairs
-            if (key == "actor")
+            if (value == SIGNED_IN_ACCOUNT)
                 value = session.did;
             end
             push!(parameters, key => value);

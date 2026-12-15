@@ -128,6 +128,15 @@ holds a top-level field of the answer.
 """
 function _columns end
 
+"""
+    _list_key(model::Type{<:AbstractBlueskyEndpointModel}) -> String
+
+The name of the list in the answer of a model whose table is that list, for
+[`process_list_response_dataframe`](@ref), e.g. `"relationships"` for
+`app.bsky.graph.getRelationships`.
+"""
+function _list_key end
+
 # === THE THREE FACTS OF EACH MODEL ABOVE HERE =============================== #
 
 # === READING THE DATA OF A build(...) CALL BELOW HERE ======================= #
@@ -307,6 +316,23 @@ function _assert_text(value::Union{Nothing,String}, field::String, name::String)
 
     if (isempty(strip(value)) == true)
         throw(ArgumentError("$(name) got a blank $(field). Give $(field) some text."));
+    end
+
+    return value;
+end
+
+"""
+    _assert_one_of(value::Vector{String}, allowed::Vector{String}, field::String, name::String)
+
+Return `value` when each of its items is one of `allowed`.
+
+### Throws
+- `ArgumentError`: when an item is not in `allowed`.
+"""
+function _assert_one_of(value::Vector{String}, allowed::Vector{String}, field::String, name::String)::Vector{String}
+
+    for item ∈ value
+        _assert_one_of(item, allowed, field, name);
     end
 
     return value;

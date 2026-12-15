@@ -1,0 +1,599 @@
+{
+  "starterPacks": [
+    {
+      "indexedAt": "2025-05-01T11:38:45.881Z",
+      "cid": "bafyreidwj5mj4lmqxhjhvkvjgnchiqkdmhd35ctzvfkvdytifbqv5iemfe",
+      "list": {
+        "indexedAt": "2024-11-19T15:38:35.248Z",
+        "name": "name 1",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user1/app.bsky.graph.list/3lbcrdr5d452n",
+        "listItemCount": 95,
+        "cid": "bafyreiaxmsjw2ebq2x5ea6dfjqi5uzzod56pkm3gavavtuaoavtne7xzhi",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2024-11-19T15:38:34.006Z",
+        "descriptionFacets": [
+          {
+            "index": {
+              "byteEnd": 261,
+              "byteStart": 239
+            },
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#link",
+                "uri": "https://bit.ly/4hyJkL0"
+              }
+            ]
+          }
+        ],
+        "list": "at://did:plc:user1/app.bsky.graph.list/3lbcrdr5d452n",
+        "description": "description 8",
+        "name": "name 2",
+        "feeds": [
+          {
+            "indexedAt": "2025-03-21T19:18:51.922Z",
+            "description": "description 10",
+            "cid": "bafyreifu2llzuvbtpilnwbvctxjdy6eecgiz4v5ilb2ujnmrwesrqndob4",
+            "did": "did:plc:user2",
+            "uri": "at://did:plc:user1/app.bsky.feed.generator/topnaturephotos",
+            "creator": {
+              "indexedAt": "2025-04-09T18:42:17.143Z",
+              "createdAt": "2024-11-13T02:58:37.414Z",
+              "viewer": {
+                "blockedBy": false,
+                "muted": false
+              },
+              "description": "description 9",
+              "displayName": "displayName 1",
+              "handle": "user1.test",
+              "did": "did:plc:user1",
+              "avatar": "https://cdn.example.test/avatar/9",
+              "labels": []
+            },
+            "likeCount": 57,
+            "avatar": "https://cdn.example.test/avatar/8",
+            "viewer": {
+              "like": "at://did:plc:user1/app.bsky.feed.like/3lgshd66yts2i"
+            },
+            "displayName": "displayName 2",
+            "labels": []
+          }
+        ],
+        "updatedAt": "2025-05-01T11:38:46.953Z"
+      },
+      "joinedAllTimeCount": 3,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2024-01-20T08:04:05.484Z",
+            "createdAt": "2023-11-01T12:53:55.184Z",
+            "banner": "https://cdn.example.test/banner/2",
+            "description": "description 3",
+            "displayName": "displayName 3",
+            "handle": "user3.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "did": "did:plc:user3",
+            "avatar": "https://cdn.example.test/avatar/3",
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lbiwq6tq3p2h"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-11-07T21:29:39.979Z",
+            "createdAt": "2023-05-05T22:51:44.520Z",
+            "description": "description 4",
+            "handle": "user4.test",
+            "pronouns": "pronouns 2",
+            "did": "did:plc:user4",
+            "avatar": "https://cdn.example.test/avatar/4",
+            "banner": "https://cdn.example.test/banner/3",
+            "displayName": "displayName 4",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "labels": [
+              {
+                "cts": "1970-01-01T00:00:00.000Z",
+                "src": "did:plc:user4",
+                "uri": "at://did:plc:user4/app.bsky.actor.profile/self",
+                "cid": "bafyreibicrhc6bzjwg4fpbd5kzghkdkfbzzag4pwbovw4xrt4glzjtsldy",
+                "val": "!no-unauthenticated"
+              }
+            ]
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lfsryccxsr2n"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-02-11T09:51:56.071Z",
+            "createdAt": "2024-11-17T13:03:01.736Z",
+            "banner": "https://cdn.example.test/banner/4",
+            "description": "description 5",
+            "displayName": "displayName 5",
+            "handle": "user5.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "none"
+              }
+            },
+            "did": "did:plc:user5",
+            "avatar": "https://cdn.example.test/avatar/5",
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lbhplkgnyz2s"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-03-26T20:17:18.157Z",
+            "createdAt": "2025-01-20T05:44:37.143Z",
+            "banner": "https://cdn.example.test/banner/5",
+            "description": "description 6",
+            "displayName": "displayName 6",
+            "handle": "user6.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "did": "did:plc:user6",
+            "avatar": "https://cdn.example.test/avatar/6",
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3ljydavbvtm27"
+        },
+        {
+          "subject": {
+            "indexedAt": "2025-11-06T22:55:34.452Z",
+            "createdAt": "2023-05-05T02:35:08.860Z",
+            "banner": "https://cdn.example.test/banner/6",
+            "description": "description 7",
+            "displayName": "displayName 7",
+            "handle": "user7.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "did": "did:plc:user7",
+            "avatar": "https://cdn.example.test/avatar/7",
+            "labels": [
+              {
+                "cts": "1970-01-01T00:00:00.000Z",
+                "src": "did:plc:user7",
+                "uri": "at://did:plc:user7/app.bsky.actor.profile/self",
+                "cid": "bafyreiaxkgb5phhdks2l3tzq6pzo2maypag3z6czeis7ypf3nzrr4dztxm",
+                "val": "!no-unauthenticated"
+              }
+            ]
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lik63melng2z"
+        }
+      ],
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3lbcrdrart42l",
+      "creator": {
+        "createdAt": "2024-11-13T02:58:37.381Z",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "pronouns": "pronouns 1",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowGroupInvites": "none",
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [
+        {
+          "indexedAt": "2026-12-14T20:03:15.548Z",
+          "description": "description 2",
+          "cid": "bafyreicjv6x24rosrwvw32hq3su2ff6kss6cdxclbav26uiei4h2lrehwe",
+          "did": "did:plc:user2",
+          "uri": "at://did:plc:user1/app.bsky.feed.generator/topnaturephotos",
+          "creator": {
+            "indexedAt": "2026-11-16T14:25:06.551Z",
+            "createdAt": "2024-11-13T02:58:37.381Z",
+            "description": "description 1",
+            "handle": "user1.test",
+            "pronouns": "pronouns 1",
+            "did": "did:plc:user1",
+            "avatar": "https://cdn.example.test/avatar/1",
+            "banner": "https://cdn.example.test/banner/1",
+            "displayName": "displayName 1",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "likeCount": 97,
+          "avatar": "https://cdn.example.test/avatar/2",
+          "descriptionFacets": [],
+          "displayName": "displayName 2",
+          "labels": []
+        }
+      ],
+      "labels": []
+    },
+    {
+      "indexedAt": "2024-11-16T14:39:24.202Z",
+      "cid": "bafyreifnxbjtdk3tgrvahkb6xb2a2mapmmhqjjbjaabnflx6r23zc5gfwa",
+      "list": {
+        "indexedAt": "2024-11-14T20:01:57.155Z",
+        "name": "name 3",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user8/app.bsky.graph.list/3lawnq4rm272p",
+        "listItemCount": 11,
+        "cid": "bafyreid4xuu3oi4rxcai7x75mrwsuxjzsoyil3pnmwtkbpkug34rk5rhvi",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2024-11-14T20:01:57.330Z",
+        "list": "at://did:plc:user8/app.bsky.graph.list/3lawnq4rm272p",
+        "description": "description 16",
+        "name": "name 4",
+        "feeds": [],
+        "updatedAt": "2024-11-16T14:39:24.010Z"
+      },
+      "joinedAllTimeCount": 0,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2025-11-21T15:55:08.730Z",
+            "createdAt": "2023-07-03T16:51:17.472Z",
+            "description": "description 11",
+            "handle": "user9.test",
+            "did": "did:plc:user9",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:46:07.477Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user10/app.bsky.graph.verification/3lndpsptyoy2m",
+                  "issuer": "did:plc:user10",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/11",
+            "banner": "https://cdn.example.test/banner/8",
+            "displayName": "displayName 9",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user8/app.bsky.graph.listitem/3lawnq4z6fd2a"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-15T14:57:54.564Z",
+            "createdAt": "2024-11-13T11:13:45.787Z",
+            "description": "description 12",
+            "handle": "user11.test",
+            "did": "did:plc:user11",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-12-16T19:37:11.967Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user10/app.bsky.graph.verification/3ma4vhetgbs2w",
+                  "issuer": "did:plc:user10",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/12",
+            "banner": "https://cdn.example.test/banner/9",
+            "displayName": "displayName 10",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user8/app.bsky.graph.listitem/3lawnq4z6fb2a"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-03-17T14:09:30.247Z",
+            "createdAt": "2023-05-23T22:59:24.741Z",
+            "banner": "https://cdn.example.test/banner/10",
+            "description": "description 13",
+            "displayName": "displayName 11",
+            "handle": "user12.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "did": "did:plc:user12",
+            "avatar": "https://cdn.example.test/avatar/13",
+            "labels": []
+          },
+          "uri": "at://did:plc:user8/app.bsky.graph.listitem/3lawnq4z6fg2a"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-08T14:39:59.963Z",
+            "createdAt": "2023-09-19T10:44:06.332Z",
+            "description": "description 14",
+            "handle": "user13.test",
+            "did": "did:plc:user13",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2026-09-11T02:46:33.205Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user10/app.bsky.graph.verification/3mv7kfu43hi26",
+                  "issuer": "did:plc:user10",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/14",
+            "banner": "https://cdn.example.test/banner/11",
+            "displayName": "displayName 12",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user8/app.bsky.graph.listitem/3lawnq4z6fc2a"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-12-06T01:33:54.546Z",
+            "createdAt": "2023-07-03T19:36:18.543Z",
+            "banner": "https://cdn.example.test/banner/12",
+            "description": "description 15",
+            "displayName": "displayName 13",
+            "handle": "user14.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "all"
+              }
+            },
+            "did": "did:plc:user14",
+            "avatar": "https://cdn.example.test/avatar/15",
+            "labels": []
+          },
+          "uri": "at://did:plc:user8/app.bsky.graph.listitem/3lawnq4z6ff2a"
+        }
+      ],
+      "uri": "at://did:plc:user8/app.bsky.graph.starterpack/3lawnq5azwn2e",
+      "creator": {
+        "createdAt": "2024-10-17T21:04:24.009Z",
+        "banner": "https://cdn.example.test/banner/7",
+        "displayName": "displayName 8",
+        "handle": "user8.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowGroupInvites": "none",
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user8",
+        "avatar": "https://cdn.example.test/avatar/10",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [],
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-01-21T07:00:37.152Z",
+      "cid": "bafyreidbkfqqpt7l2eomov2xj43ca3vv2gbdg4way5azp3k75n7iy2ugd4",
+      "list": {
+        "indexedAt": "2025-01-19T14:17:29.662Z",
+        "name": "name 5",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user15/app.bsky.graph.list/3lg3zax7ney2q",
+        "listItemCount": 149,
+        "cid": "bafyreib7z5kkjqglt3fw7i6y5l5obwa6cv3jsedso4mgy24rzk2m3r77pq",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2025-01-19T14:17:26.735Z",
+        "list": "at://did:plc:user15/app.bsky.graph.list/3lg3zax7ney2q",
+        "description": "description 22",
+        "name": "name 5",
+        "feeds": [],
+        "updatedAt": "2025-01-21T07:00:33.020Z"
+      },
+      "joinedAllTimeCount": 10,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2026-04-19T14:17:32.054Z",
+            "createdAt": "2024-11-12T11:05:48.506Z",
+            "banner": "https://cdn.example.test/banner/14",
+            "description": "description 17",
+            "displayName": "displayName 15",
+            "handle": "user16.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "did": "did:plc:user16",
+            "avatar": "https://cdn.example.test/avatar/17",
+            "labels": []
+          },
+          "uri": "at://did:plc:user15/app.bsky.graph.listitem/3lg4cm4okgt2h"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-09T17:44:48.165Z",
+            "createdAt": "2024-11-10T08:50:20.382Z",
+            "banner": "https://cdn.example.test/banner/15",
+            "description": "description 18",
+            "displayName": "displayName 16",
+            "handle": "user17.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "following",
+                "allowIncoming": "all"
+              }
+            },
+            "did": "did:plc:user17",
+            "avatar": "https://cdn.example.test/avatar/18",
+            "labels": []
+          },
+          "uri": "at://did:plc:user15/app.bsky.graph.listitem/3lg3zntfizg2e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2025-05-17T01:54:40.239Z",
+            "createdAt": "2024-11-13T01:26:30.707Z",
+            "banner": "https://cdn.example.test/banner/16",
+            "description": "description 19",
+            "displayName": "displayName 17",
+            "handle": "user18.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "did": "did:plc:user18",
+            "avatar": "https://cdn.example.test/avatar/19",
+            "labels": []
+          },
+          "uri": "at://did:plc:user15/app.bsky.graph.listitem/3lg3zntfjzh2e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-11-23T18:42:55.746Z",
+            "createdAt": "2024-11-25T04:13:40.046Z",
+            "banner": "https://cdn.example.test/banner/17",
+            "description": "description 20",
+            "displayName": "displayName 18",
+            "handle": "user19.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "did": "did:plc:user19",
+            "avatar": "https://cdn.example.test/avatar/20",
+            "labels": []
+          },
+          "uri": "at://did:plc:user15/app.bsky.graph.listitem/3lg3zyxggl72q"
+        },
+        {
+          "subject": {
+            "indexedAt": "2024-11-16T10:16:14.773Z",
+            "createdAt": "2023-11-20T15:31:19.753Z",
+            "banner": "https://cdn.example.test/banner/18",
+            "description": "description 21",
+            "displayName": "displayName 19",
+            "handle": "user20.test",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "did": "did:plc:user20",
+            "avatar": "https://cdn.example.test/avatar/21",
+            "labels": []
+          },
+          "uri": "at://did:plc:user15/app.bsky.graph.listitem/3lg3zntfizj2e"
+        }
+      ],
+      "uri": "at://did:plc:user15/app.bsky.graph.starterpack/3lg3zaxppsp2a",
+      "creator": {
+        "createdAt": "2023-09-21T12:04:34.084Z",
+        "banner": "https://cdn.example.test/banner/13",
+        "displayName": "displayName 14",
+        "handle": "user15.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user15",
+        "avatar": "https://cdn.example.test/avatar/16",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [],
+      "labels": []
+    }
+  ],
+  "recIdStr": "5535744666533706283"
+}

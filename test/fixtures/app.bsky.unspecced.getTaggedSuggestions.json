@@ -1,0 +1,29 @@
+{
+  "suggestions": [
+    {
+      "subjectType": "user",
+      "subject": "did:plc:user1",
+      "tag": "animals"
+    },
+    {
+      "subjectType": "user",
+      "subject": "did:plc:user1",
+      "tag": "art"
+    },
+    {
+      "subjectType": "user",
+      "subject": "did:plc:user1",
+      "tag": "books"
+    },
+    {
+      "subjectType": "user",
+      "subject": "did:plc:user1",
+      "tag": "comedy"
+    },
+    {
+      "subjectType": "user",
+      "subject": "did:plc:user1",
+      "tag": "comics"
+    }
+  ]
+}

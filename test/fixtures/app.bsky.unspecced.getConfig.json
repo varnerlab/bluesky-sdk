@@ -1,0 +1,40 @@
+{
+  "topicsEnabled": true,
+  "liveNow": [
+    {
+      "domains": [
+        "www.nba.com",
+        "nba.com",
+        "nba.smart.link",
+        "espn.com",
+        "www.espn.com"
+      ],
+      "did": "did:plc:user1"
+    },
+    {
+      "domains": [
+        "twitch.tv"
+      ],
+      "did": "did:plc:user2"
+    },
+    {
+      "domains": [
+        "twitch.tv"
+      ],
+      "did": "did:plc:user3"
+    },
+    {
+      "domains": [
+        "youtube.com"
+      ],
+      "did": "did:plc:user4"
+    },
+    {
+      "domains": [
+        "twitch.tv"
+      ],
+      "did": "did:plc:user5"
+    }
+  ],
+  "checkEmailConfirmed": true
+}

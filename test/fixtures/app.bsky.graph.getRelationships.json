@@ -1,0 +1,16 @@
+{
+  "relationships": [
+    {
+      "$type": "app.bsky.graph.defs#relationship",
+      "followedBy": "at://did:plc:user2/app.bsky.graph.follow/3juawwtukad2v",
+      "did": "did:plc:user2",
+      "following": "at://did:plc:user1/app.bsky.graph.follow/3juc5mymmz22b"
+    },
+    {
+      "$type": "app.bsky.graph.defs#notFoundActor",
+      "notFound": true,
+      "actor": "no-such-account-xyz.bsky.social"
+    }
+  ],
+  "actor": "did:plc:user1"
+}

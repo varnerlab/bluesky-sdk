@@ -1,0 +1,72 @@
+{
+  "recIdStr": "7226738139033400179",
+  "actors": [
+    {
+      "indexedAt": "2026-09-01T16:38:48.403Z",
+      "createdAt": "2024-04-19T21:47:22.548Z",
+      "description": "description 1",
+      "displayName": "displayName 1",
+      "handle": "user1.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "none"
+        }
+      },
+      "did": "did:plc:user1",
+      "avatar": "https://cdn.example.test/avatar/1",
+      "labels": []
+    },
+    {
+      "indexedAt": "2024-11-18T21:20:19.247Z",
+      "createdAt": "2023-11-25T07:06:18.910Z",
+      "banner": "https://cdn.example.test/banner/1",
+      "description": "description 2",
+      "displayName": "displayName 2",
+      "handle": "user2.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "did": "did:plc:user2",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-14T23:02:49.054Z",
+      "createdAt": "2024-11-11T14:12:30.479Z",
+      "description": "description 3",
+      "handle": "user3.test",
+      "did": "did:plc:user3",
+      "verification": {
+        "verifiedStatus": "valid",
+        "verifications": [
+          {
+            "createdAt": "2025-07-11T20:39:31.534Z",
+            "isValid": true,
+            "issuerDisplayName": "Bluesky",
+            "uri": "at://did:plc:user4/app.bsky.graph.verification/3ltppbeftb62c",
+            "issuer": "did:plc:user4",
+            "issuerHandle": "bsky.app"
+          }
+        ],
+        "trustedVerifierStatus": "none"
+      },
+      "avatar": "https://cdn.example.test/avatar/3",
+      "banner": "https://cdn.example.test/banner/2",
+      "displayName": "displayName 3",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "labels": []
+    }
+  ]
+}

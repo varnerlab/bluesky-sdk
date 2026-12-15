@@ -18,4 +18,5 @@ using Test
     include("actor.jl")
     include("session.jl")
     include("signed_in.jl")
+    include("graph.jl")
 end

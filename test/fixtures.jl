@@ -9,9 +9,10 @@
 import JSON
 import Base64
 
-# a DID inside any text, and the placeholders a fixture may hold -
-const ANY_DID = r"did:[a-z]+:[A-Za-z0-9._%:-]+";
-const PLACEHOLDER_DID = r"^did:plc:(account|user\d+)$";
+# a DID inside any text, also with underscores in place of the colons, as in a
+# cursor of app.bsky.graph.getFollowers, and the placeholders a fixture may hold -
+const ANY_DID = r"did:[a-z]+:[A-Za-z0-9._%:-]+|did_plc_[a-z0-9]+";
+const PLACEHOLDER_DID = r"^did(:plc:|_plc_)(account|user\d+)$";
 const PLACEHOLDER_HANDLE = r"^(account|user\d+)\.test$";
 const AN_EMAIL = r"^[^@\s/]+@[^@\s/]+\.[A-Za-z]{2,}$";
 
@@ -116,7 +117,8 @@ end
         "preferences": [{"\$type": "app.bsky.actor.defs#personalDetailsPref", "birthDate": "1990-04-01T00:00:00.000Z"}],
         "repoCommit": "bafyreigq4zsipbk5w3uqkbmh2w2633c4tcwudryvoqkasibktkzokruc4i", "repoRev": "3n4pvi2jlyf2a",
         "metadata": {"accountCreatedAt": "2026-03-02T16:40:49.846Z"},
-        "post": "at://did:plc:user1/app.bsky.feed.post/3abc", "account": "at://user1.test", "kept": "at://handle.invalid"}""");
+        "post": "at://did:plc:user1/app.bsky.feed.post/3abc", "account": "at://user1.test", "kept": "at://handle.invalid",
+        "cursor": "did_plc_z72i7hdynmk6r22z27h6tvur", "next": "did_plc_user2"}""");
     found = private_values(raw);
     @test "handle at://someone.bsky.social" in found
     @test "publicKeyMultibase" in found
@@ -124,7 +126,8 @@ end
     @test "repoCommit" in found
     @test "repoRev" in found
     @test "accountCreatedAt" in found
-    @test length(found) == 6
+    @test "DID did_plc_z72i7hdynmk6r22z27h6tvur" in found
+    @test length(found) == 7
 end
 
 @testset "no fixture holds private data" begin

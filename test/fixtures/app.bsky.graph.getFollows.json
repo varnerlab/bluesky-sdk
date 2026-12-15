@@ -1,0 +1,147 @@
+{
+  "follows": [
+    {
+      "indexedAt": "2026-11-28T16:03:20.443Z",
+      "createdAt": "2023-04-14T18:12:06.575Z",
+      "description": "description 1",
+      "handle": "user1.test",
+      "pronouns": "pronouns 1",
+      "did": "did:plc:user1",
+      "verification": {
+        "verifiedStatus": "valid",
+        "verifications": [
+          {
+            "createdAt": "2026-01-28T20:07:16.306Z",
+            "isValid": true,
+            "issuerDisplayName": "Bluesky",
+            "uri": "at://did:plc:user2/app.bsky.graph.verification/3mdj36qhttc26",
+            "issuer": "did:plc:user2",
+            "issuerHandle": "bsky.app"
+          }
+        ],
+        "trustedVerifierStatus": "none"
+      },
+      "avatar": "https://cdn.example.test/avatar/1",
+      "banner": "https://cdn.example.test/banner/1",
+      "displayName": "displayName 1",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowGroupInvites": "following",
+          "allowIncoming": "following"
+        }
+      },
+      "labels": [
+        {
+          "cts": "2025-02-06T14:22:07.953Z",
+          "src": "did:plc:user1",
+          "uri": "at://did:plc:user1/app.bsky.actor.profile/self",
+          "cid": "bafyreibrjm4xojts2ysnz4ytpqby4hxvvud7tylanvilof42ntl6phjase",
+          "val": "xmas2026"
+        }
+      ]
+    },
+    {
+      "indexedAt": "2026-12-15T14:00:34.646Z",
+      "createdAt": "2026-02-28T06:10:18.249Z",
+      "banner": "https://cdn.example.test/banner/2",
+      "description": "description 2",
+      "displayName": "displayName 2",
+      "handle": "user3.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowGroupInvites": "all",
+          "allowIncoming": "all"
+        }
+      },
+      "did": "did:plc:user3",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-13T13:50:18.044Z",
+      "createdAt": "2026-11-25T02:53:40.247Z",
+      "banner": "https://cdn.example.test/banner/3",
+      "displayName": "displayName 3",
+      "handle": "user4.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user4",
+      "avatar": "https://cdn.example.test/avatar/3",
+      "labels": []
+    }
+  ],
+  "subject": {
+    "indexedAt": "2026-12-10T19:41:59.347Z",
+    "createdAt": "2023-04-12T04:53:57.057Z",
+    "description": "description 3",
+    "handle": "user2.test",
+    "did": "did:plc:user2",
+    "verification": {
+      "verifiedStatus": "none",
+      "verifications": [],
+      "trustedVerifierStatus": "valid"
+    },
+    "avatar": "https://cdn.example.test/avatar/4",
+    "banner": "https://cdn.example.test/banner/4",
+    "displayName": "displayName 4",
+    "status": {
+      "record": {
+        "$type": "app.bsky.actor.status",
+        "createdAt": "2026-10-20T16:00:37.680Z",
+        "embed": {
+          "$type": "app.bsky.embed.external",
+          "external": {
+            "$type": "app.bsky.embed.external#external",
+            "thumb": {
+              "$type": "blob",
+              "mimeType": "image/jpeg",
+              "ref": {
+                "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+              },
+              "size": 195438
+            },
+            "description": "description 4",
+            "title": "title 1",
+            "uri": "https://stream.place/niedermeyer.online"
+          }
+        },
+        "status": "app.bsky.actor.status#live",
+        "durationMinutes": 60
+      },
+      "expiresAt": "2026-10-20T17:00:37.680Z",
+      "isActive": false,
+      "uri": "at://did:plc:user2/app.bsky.actor.status/self",
+      "embed": {
+        "$type": "app.bsky.embed.external#view",
+        "external": {
+          "thumb": "https://cdn.example.test/thumb/1",
+          "description": "description 4",
+          "title": "title 1",
+          "uri": "https://stream.place/niedermeyer.online"
+        }
+      },
+      "status": "app.bsky.actor.status#live",
+      "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+      "labels": []
+    },
+    "associated": {
+      "activitySubscription": {
+        "allowSubscriptions": "followers"
+      },
+      "chat": {
+        "allowIncoming": "none"
+      }
+    },
+    "labels": []
+  },
+  "cursor": "3n4nsyznujq2v"
+}

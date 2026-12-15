@@ -1,0 +1,659 @@
+{
+  "starterPacks": [
+    {
+      "indexedAt": "2026-11-24T18:09:12.151Z",
+      "cid": "bafyreigakalfx5w55k3mhtv2cpkujr2hk2uzhcm23a7qoouwdcqkwn7l6e",
+      "list": {
+        "indexedAt": "2025-09-09T20:33:25.504Z",
+        "name": "name 1",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user1/app.bsky.graph.list/3lygkvofxye2a",
+        "listItemCount": 85,
+        "cid": "bafyreiawryjtblxe24js5m5ugk3mvtpz4e36nihid5ockadvwyvcglby7q",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2025-09-09T20:33:25.891Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3lygkvofxye2a",
+        "description": "description 6",
+        "name": "name 2",
+        "feeds": [],
+        "updatedAt": "2026-11-24T18:09:11.856Z"
+      },
+      "joinedAllTimeCount": 0,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2025-05-05T03:52:46.077Z",
+            "createdAt": "2023-04-30T00:32:20.214Z",
+            "description": "description 1",
+            "displayName": "displayName 2",
+            "handle": "user2.test",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-11-20T20:38:30.498Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3m63mr2zwqz2c",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "all"
+              }
+            },
+            "did": "did:plc:user2",
+            "avatar": "https://cdn.example.test/avatar/2",
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3md4wq7b2dp2r"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-09-16T20:12:38.565Z",
+            "createdAt": "2023-05-07T16:47:46.048Z",
+            "description": "description 2",
+            "handle": "user4.test",
+            "did": "did:plc:user4",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2026-02-05T21:22:45.900Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3me5d53wkug2y",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/3",
+            "banner": "https://cdn.example.test/banner/1",
+            "displayName": "displayName 3",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3md4wq7b2dq2r"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-04-14T20:38:18.654Z",
+            "createdAt": "2024-11-13T16:43:32.880Z",
+            "description": "description 3",
+            "handle": "user5.test",
+            "did": "did:plc:user5",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:48:22.063Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lndpwqal3g2z",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/4",
+            "banner": "https://cdn.example.test/banner/2",
+            "displayName": "displayName 4",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3mcxossez5h25"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-11-24T22:32:48.243Z",
+            "createdAt": "2023-06-12T22:23:56.634Z",
+            "description": "description 4",
+            "handle": "user6.test",
+            "did": "did:plc:user6",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2026-09-01T22:29:57.842Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3muihuqunqr2v",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/5",
+            "banner": "https://cdn.example.test/banner/3",
+            "displayName": "displayName 5",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3mttqigfqct2h"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-12-04T15:35:40.152Z",
+            "createdAt": "2023-07-07T01:06:39.263Z",
+            "description": "description 5",
+            "handle": "user7.test",
+            "pronouns": "pronouns 1",
+            "did": "did:plc:user7",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2026-03-11T23:30:27.892Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3mgt24qlyl42v",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/6",
+            "banner": "https://cdn.example.test/banner/4",
+            "displayName": "displayName 6",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "all"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3mogy446ixj2v"
+        }
+      ],
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3lygkvos7l52m",
+      "creator": {
+        "createdAt": "2025-09-08T20:34:50.998Z",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [],
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-10-01T22:52:25.752Z",
+      "cid": "bafyreidpwelbk7fttzlrouqqqu2lcasqz6cbzybbfjfhwmddnfsn7igvyi",
+      "list": {
+        "indexedAt": "2025-09-11T17:13:13.510Z",
+        "name": "name 3",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user1/app.bsky.graph.list/3lylanjos4r22",
+        "listItemCount": 28,
+        "cid": "bafyreidncacxuyxhtvy6asq2xdivvlf76u7ibwszuqdkauk6gs62dqsmda",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2025-09-11T17:13:14.264Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3lylanjos4r22",
+        "description": "description 12",
+        "name": "name 4",
+        "feeds": [],
+        "updatedAt": "2025-10-01T22:52:26.429Z"
+      },
+      "joinedAllTimeCount": 0,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2026-10-26T12:46:25.844Z",
+            "createdAt": "2024-02-20T14:59:23.304Z",
+            "description": "description 7",
+            "handle": "user8.test",
+            "did": "did:plc:user8",
+            "verification": {
+              "verifiedStatus": "invalid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:47:38.316Z",
+                  "isValid": false,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lndpvghzm32x",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "valid"
+            },
+            "avatar": "https://cdn.example.test/avatar/7",
+            "banner": "https://cdn.example.test/banner/5",
+            "displayName": "displayName 7",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lylanjzvq52e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-12-11T16:19:00.248Z",
+            "createdAt": "2023-05-23T19:11:25.009Z",
+            "description": "description 8",
+            "handle": "user9.test",
+            "did": "did:plc:user9",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:47:40.526Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lndpvilhl62l",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/8",
+            "banner": "https://cdn.example.test/banner/6",
+            "displayName": "displayName 8",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "all"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lylanjzvq62e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-01-25T23:31:07.846Z",
+            "createdAt": "2023-04-12T06:52:53.222Z",
+            "description": "description 9",
+            "handle": "user10.test",
+            "did": "did:plc:user10",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-07-29T21:23:17.721Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lv52476txw2m",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/9",
+            "banner": "https://cdn.example.test/banner/7",
+            "displayName": "displayName 9",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lylanjzxpe2e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-22T17:17:52.150Z",
+            "createdAt": "2023-04-22T21:09:29.868Z",
+            "description": "description 10",
+            "handle": "user11.test",
+            "did": "did:plc:user11",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-08-04T23:12:15.563Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lvmcykyhqu2z",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/10",
+            "banner": "https://cdn.example.test/banner/8",
+            "displayName": "displayName 10",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lylanjzvq72e"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-11-09T19:27:39.677Z",
+            "createdAt": "2023-04-26T17:53:51.327Z",
+            "description": "description 11",
+            "handle": "user12.test",
+            "did": "did:plc:user12",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:48:28.635Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lndpxgp7de2e",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/11",
+            "banner": "https://cdn.example.test/banner/9",
+            "displayName": "displayName 11",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lylanjzvqa2e"
+        }
+      ],
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3lylankcp632n",
+      "creator": {
+        "createdAt": "2025-09-08T20:34:50.998Z",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [],
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-10-01T22:39:12.254Z",
+      "cid": "bafyreic6k26httzwke4s3xfqke2aqhq42pac6eklyukp5v33yqddbde4m4",
+      "list": {
+        "indexedAt": "2025-09-11T16:36:34.506Z",
+        "name": "name 5",
+        "purpose": "app.bsky.graph.defs#referencelist",
+        "uri": "at://did:plc:user1/app.bsky.graph.list/3lyl6ly2wai2g",
+        "listItemCount": 26,
+        "cid": "bafyreib7y4ztdt43gpaqb6oqlynarnl6bj7erff4d6coyd64hykmgxtazi",
+        "labels": []
+      },
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2025-09-11T16:36:34.412Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3lyl6ly2wai2g",
+        "description": "description 18",
+        "name": "name 6",
+        "feeds": [],
+        "updatedAt": "2025-10-01T22:39:12.233Z"
+      },
+      "joinedAllTimeCount": 0,
+      "listItemsSample": [
+        {
+          "subject": {
+            "indexedAt": "2025-08-31T07:32:44.498Z",
+            "createdAt": "2023-05-01T06:41:09.383Z",
+            "description": "description 13",
+            "handle": "user13.test",
+            "did": "did:plc:user13",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-07-11T19:42:16.186Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3ltpm2y6g5m27",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/12",
+            "banner": "https://cdn.example.test/banner/10",
+            "displayName": "displayName 12",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lyl6lya5et22"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-11-30T22:14:53.450Z",
+            "createdAt": "2024-02-08T00:07:58.533Z",
+            "description": "description 14",
+            "handle": "user14.test",
+            "did": "did:plc:user14",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-04-21T10:47:26.649Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lndpv3e7li2l",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/13",
+            "banner": "https://cdn.example.test/banner/11",
+            "displayName": "displayName 13",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lyl6lya4ff22"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-12-14T22:16:45.343Z",
+            "createdAt": "2024-09-03T22:04:10.910Z",
+            "description": "description 15",
+            "handle": "user15.test",
+            "did": "did:plc:user15",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-07-18T21:25:48.373Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lubf4kqkzv2j",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/14",
+            "banner": "https://cdn.example.test/banner/12",
+            "displayName": "displayName 14",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowGroupInvites": "none",
+                "allowIncoming": "none"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lyl6lya5eu22"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-12T18:53:51.561Z",
+            "createdAt": "2023-07-01T18:59:00.646Z",
+            "description": "description 16",
+            "handle": "user16.test",
+            "did": "did:plc:user16",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-08-06T21:55:36.889Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lvr7neccf22m",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/15",
+            "banner": "https://cdn.example.test/banner/13",
+            "displayName": "displayName 15",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              },
+              "chat": {
+                "allowIncoming": "following"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lyl6lya5er22"
+        },
+        {
+          "subject": {
+            "indexedAt": "2026-10-28T18:50:12.474Z",
+            "createdAt": "2023-05-30T15:34:50.559Z",
+            "description": "description 17",
+            "handle": "user17.test",
+            "did": "did:plc:user17",
+            "verification": {
+              "verifiedStatus": "valid",
+              "verifications": [
+                {
+                  "createdAt": "2025-07-18T22:03:42.805Z",
+                  "isValid": true,
+                  "issuerDisplayName": "Bluesky",
+                  "uri": "at://did:plc:user3/app.bsky.graph.verification/3lubhadvcx32n",
+                  "issuer": "did:plc:user3",
+                  "issuerHandle": "bsky.app"
+                }
+              ],
+              "trustedVerifierStatus": "none"
+            },
+            "avatar": "https://cdn.example.test/avatar/16",
+            "banner": "https://cdn.example.test/banner/14",
+            "displayName": "displayName 16",
+            "associated": {
+              "activitySubscription": {
+                "allowSubscriptions": "followers"
+              }
+            },
+            "labels": []
+          },
+          "uri": "at://did:plc:user1/app.bsky.graph.listitem/3lyl6lya5eo22"
+        }
+      ],
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3lyl6lygz3o2d",
+      "creator": {
+        "createdAt": "2025-09-08T20:34:50.998Z",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "joinedWeekCount": 0,
+      "feeds": [],
+      "labels": []
+    }
+  ],
+  "recIdStr": "4757082888036556699"
+}

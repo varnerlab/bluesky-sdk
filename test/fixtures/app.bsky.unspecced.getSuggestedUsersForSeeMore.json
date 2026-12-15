@@ -1,0 +1,63 @@
+{
+  "recIdStr": "9189995064650490006",
+  "actors": [
+    {
+      "indexedAt": "2026-10-28T11:04:48.178Z",
+      "createdAt": "2024-08-17T11:59:41.088Z",
+      "banner": "https://cdn.example.test/banner/1",
+      "description": "description 1",
+      "displayName": "displayName 1",
+      "handle": "user1.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "did": "did:plc:user1",
+      "avatar": "https://cdn.example.test/avatar/1",
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-09-13T14:49:32.397Z",
+      "createdAt": "2023-05-02T13:00:57.340Z",
+      "banner": "https://cdn.example.test/banner/2",
+      "description": "description 2",
+      "displayName": "displayName 2",
+      "handle": "user2.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowGroupInvites": "none",
+          "allowIncoming": "none"
+        }
+      },
+      "did": "did:plc:user2",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-11-05T20:04:07.150Z",
+      "createdAt": "2024-11-15T21:59:37.031Z",
+      "banner": "https://cdn.example.test/banner/3",
+      "description": "description 3",
+      "displayName": "displayName 3",
+      "handle": "user3.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "did": "did:plc:user3",
+      "avatar": "https://cdn.example.test/avatar/3",
+      "labels": []
+    }
+  ]
+}

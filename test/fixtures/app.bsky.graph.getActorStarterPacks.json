@@ -1,0 +1,572 @@
+{
+  "starterPacks": [
+    {
+      "indexedAt": "2026-11-03T20:32:39.080Z",
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2026-11-02T17:57:58.528Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3mzdvlhcw5l2g",
+        "name": "name 1",
+        "feeds": [
+          {
+            "indexedAt": "2026-11-02T22:27:28.673Z",
+            "description": "description 3",
+            "cid": "bafyreig7nhplg6mxpnlfimabgrotiddfnyyoeu2aqfmy2ofnul5qxozcwq",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/battleground",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 2,
+            "viewer": {},
+            "displayName": "displayName 3",
+            "labels": []
+          },
+          {
+            "indexedAt": "2026-11-02T16:28:54.068Z",
+            "description": "description 4",
+            "cid": "bafyreifrrgs2hdvnuvwdrkiqsumoockfce4ocfluq47edquiuyjqwoplxi",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/midterms2026",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 67,
+            "viewer": {},
+            "displayName": "displayName 4",
+            "labels": []
+          }
+        ],
+        "updatedAt": "2026-11-03T20:32:38.803Z"
+      },
+      "joinedAllTimeCount": 9,
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3mzdvli2fkq23",
+      "creator": {
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 1",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user1/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 1",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "cid": "bafyreib3qzothdjrpu3zf2t6qkvnkoitgusvgksotlbf7yyvys5xnegcfi",
+      "joinedWeekCount": 0,
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-11-03T00:21:13.679Z",
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2026-11-02T17:57:56.503Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3mzdvlfmrzo2g",
+        "name": "name 2",
+        "feeds": [
+          {
+            "indexedAt": "2026-11-02T22:27:59.464Z",
+            "description": "description 5",
+            "cid": "bafyreibc2mkiyw2fla4kutgpfvm4zispobw6ff5bu3kuhzw3gdp6sfia7e",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/pacific",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 0,
+            "viewer": {},
+            "displayName": "displayName 5",
+            "labels": []
+          },
+          {
+            "indexedAt": "2026-11-02T16:28:54.068Z",
+            "description": "description 4",
+            "cid": "bafyreifrrgs2hdvnuvwdrkiqsumoockfce4ocfluq47edquiuyjqwoplxi",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/midterms2026",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 17,
+            "viewer": {},
+            "displayName": "displayName 4",
+            "labels": []
+          }
+        ],
+        "updatedAt": "2026-11-03T00:21:13.544Z"
+      },
+      "joinedAllTimeCount": 0,
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3mzdvlg4n5s2x",
+      "creator": {
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 1",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user1/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 1",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "cid": "bafyreibpie64iihbee27wxobl2s64bxgw6ol52mwsfywaghlbxzjzu5p7i",
+      "joinedWeekCount": 0,
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-11-03T00:21:35.972Z",
+      "record": {
+        "$type": "app.bsky.graph.starterpack",
+        "createdAt": "2026-11-02T17:57:54.537Z",
+        "list": "at://did:plc:user1/app.bsky.graph.list/3mzdvldrz4f22",
+        "name": "name 3",
+        "feeds": [
+          {
+            "indexedAt": "2026-11-02T22:27:55.969Z",
+            "description": "description 6",
+            "cid": "bafyreievweppklp6e7n6t6an265zuzfejw5kowtnkrdmnj5byqyspfsprq",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/mountainwest",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 0,
+            "viewer": {},
+            "displayName": "displayName 6",
+            "labels": []
+          },
+          {
+            "indexedAt": "2026-11-02T16:28:54.068Z",
+            "description": "description 4",
+            "cid": "bafyreifrrgs2hdvnuvwdrkiqsumoockfce4ocfluq47edquiuyjqwoplxi",
+            "did": "did:plc:user2",
+            "acceptsInteractions": true,
+            "uri": "at://did:plc:user3/app.bsky.feed.generator/midterms2026",
+            "creator": {
+              "indexedAt": "2026-10-23T01:27:47.772Z",
+              "createdAt": "2023-04-27T14:31:59.735Z",
+              "description": "description 2",
+              "handle": "user3.test",
+              "did": "did:plc:user3",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2025-04-21T10:49:35.926Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user1/app.bsky.graph.verification/3lndpywo5do2z",
+                    "issuer": "did:plc:user1",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "avatar": "https://cdn.example.test/avatar/2",
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3jufl6deya42p",
+                "blockedBy": false,
+                "muted": false
+              },
+              "displayName": "displayName 2",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "following"
+                },
+                "germ": {
+                  "messageMeUrl": "https://landing.ger.mx/newUser",
+                  "showButtonTo": "usersIFollow"
+                }
+              },
+              "labels": []
+            },
+            "likeCount": 17,
+            "viewer": {},
+            "displayName": "displayName 4",
+            "labels": []
+          }
+        ],
+        "updatedAt": "2026-11-03T00:21:35.793Z"
+      },
+      "joinedAllTimeCount": 0,
+      "uri": "at://did:plc:user1/app.bsky.graph.starterpack/3mzdvleaj2d2i",
+      "creator": {
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "handle": "user1.test",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 1",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user1/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 1",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "cid": "bafyreifdtroxgxgm3n2v6qzuyhcsxze53hhsvjfbbv2uxe7esb5ew3q7q4",
+      "joinedWeekCount": 0,
+      "labels": []
+    }
+  ],
+  "cursor": "3mzdvleaj2d2i"
+}
