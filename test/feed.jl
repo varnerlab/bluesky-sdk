@@ -140,3 +140,102 @@ end
     @test BlueskySDK._bluesky_time("2026-13-08T14:59:20Z") === missing
     @test BlueskySDK._bluesky_time(42) === missing
 end
+
+const THE_POST = "at://did:plc:user1/app.bsky.feed.post/3abc";
+const THE_FEED = "at://did:plc:user1/app.bsky.feed.generator/whats-hot";
+
+@testset "the public feed models" begin
+    cases = [
+        EndpointCase(MyBlueskyFeedGetRepostedByEndpointModel, (uri = THE_POST, limit = 3), BLUESKY_ACTOR_COLUMNS, 2),
+        EndpointCase(MyBlueskyFeedGetFeedEndpointModel, (feed = THE_FEED, limit = 3), BLUESKY_FEED_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetListFeedEndpointModel, (list = "at://did:plc:user1/app.bsky.graph.list/3abc", limit = 3),
+            BLUESKY_FEED_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetPostsEndpointModel, (uris = [THE_POST, THE_POST * "d", THE_POST * "e", THE_POST * "f"],),
+            BLUESKY_POST_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetQuotesEndpointModel, (uri = THE_POST, limit = 3, sort = "top"), BLUESKY_POST_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetPostVersionsEndpointModel, (uri = THE_POST,), BLUESKY_POST_COLUMNS, 1),
+        EndpointCase(MyBlueskyFeedGetPostThreadEndpointModel, (uri = THE_POST, depth = 1, parentHeight = 2),
+            BLUESKY_THREAD_COLUMNS, 4),
+        EndpointCase(MyBlueskyFeedGetActorFeedsEndpointModel, (actor = "user1.test", limit = 3), BLUESKY_FEED_GENERATOR_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetFeedGeneratorEndpointModel, (feed = THE_FEED,), BLUESKY_FEED_GENERATOR_COLUMNS, 1),
+        EndpointCase(MyBlueskyFeedGetFeedGeneratorsEndpointModel, (feeds = [THE_FEED, THE_FEED * "2"],), BLUESKY_FEED_GENERATOR_COLUMNS, 2),
+        EndpointCase(MyBlueskyFeedGetSuggestedFeedsEndpointModel, (limit = 3,), BLUESKY_FEED_GENERATOR_COLUMNS, 3),
+        EndpointCase(MyBlueskyFeedGetLikesEndpointModel, (uri = THE_POST, limit = 3), BLUESKY_LIKE_COLUMNS, 3),
+        EndpointCase(MyBlueskyEmbedGetEmbedExternalViewEndpointModel, (url = "https://docs.bsky.app/blog",),
+            BlueskySDK._columns(MyBlueskyEmbedGetEmbedExternalViewEndpointModel), 1),
+    ];
+    server, base_url = start_server(xrpc_responder());
+    try
+        client = test_client(base_url);
+        for case ∈ cases
+            check_endpoint(case, client, base_url);
+        end
+    finally
+        close(server);
+    end
+end
+
+@testset "a thread, from the top" begin
+    server, base_url = start_server(xrpc_responder());
+    try
+        model = build(MyBlueskyFeedGetPostThreadEndpointModel, (uri = THE_POST,));
+        table = api(test_client(base_url), model);
+        @test table.depth == [-2, -1, 0, 1]
+        @test all(table.type .== "post")
+        @test ismissing(table.parent_uri[1])
+        @test table.parent_uri[2] == table.uri[1]
+        @test table.parent_uri[3] == table.uri[2]
+        @test table.parent_uri[4] == table.uri[3]
+        @test metadata(table, "next_cursor") === nothing
+    finally
+        close(server);
+    end
+end
+
+@testset "a thread with missing and blocked posts" begin
+    gone = "at://did:plc:user9/app.bsky.feed.post/x";
+    hidden = "at://did:plc:user8/app.bsky.feed.post/y";
+    function changed_thread(request::HTTP.Request)::HTTP.Response
+        answer = JSON.parse(String(fixture("app.bsky.feed.getPostThread.json")));
+        answer["thread"]["replies"] = [
+            Dict("\$type" => "app.bsky.feed.defs#notFoundPost", "uri" => gone, "notFound" => true),
+            Dict("\$type" => "app.bsky.feed.defs#blockedPost", "uri" => hidden, "blocked" => true,
+                "author" => Dict("did" => "did:plc:user8"))];
+        return HTTP.Response(200, JSON.json(answer));
+    end
+    routes = Dict{String,Function}("app.bsky.feed.getPostThread" => changed_thread);
+    server, base_url = start_server(xrpc_responder(routes = routes));
+    try
+        table = api(test_client(base_url), build(MyBlueskyFeedGetPostThreadEndpointModel, (uri = THE_POST,)));
+        @test nrow(table) == 5
+        not_found = table[table.type .== "notFound", :];
+        @test nrow(not_found) == 1
+        @test not_found.uri[1] == gone
+        @test ismissing(not_found.record_text[1])
+        @test not_found.depth[1] == 1
+        blocked = table[table.type .== "blocked", :];
+        @test nrow(blocked) == 1
+        @test blocked.uri[1] == hidden
+    finally
+        close(server);
+    end
+end
+
+@testset "the feed checks" begin
+    @test_throws ArgumentError build(MyBlueskyFeedGetQuotesEndpointModel, (uri = THE_POST, sort = "oldest"))
+    @test_throws ArgumentError build(MyBlueskyFeedGetPostThreadEndpointModel, (uri = THE_POST, depth = 1001))
+    @test_throws ArgumentError build(MyBlueskyFeedGetPostsEndpointModel, (uris = fill(THE_POST, 26),))
+    @test_throws ArgumentError build(MyBlueskyEmbedGetEmbedExternalViewEndpointModel, (url = "https://x.test", uris = fill(THE_POST, 5)))
+end
+
+@testset "empty lists of posts, feeds, feed generators, and likes" begin
+    model = MyBlueskyFeedGetLikesEndpointModel;
+    for (handler, body, columns) ∈ [(process_posts_response_dataframe, "{\"posts\": []}", BLUESKY_POST_COLUMNS),
+        (process_feed_response_dataframe, "{\"feed\": []}", BLUESKY_FEED_COLUMNS),
+        (process_feed_generators_response_dataframe, "{\"feeds\": []}", BLUESKY_FEED_GENERATOR_COLUMNS),
+        (process_likes_response_dataframe, "{\"likes\": []}", BLUESKY_LIKE_COLUMNS)]
+        table = handler(model, body);
+        @test nrow(table) == 0
+        @test names(table) == columns
+    end
+end

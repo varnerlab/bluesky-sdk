@@ -380,4 +380,5 @@ end
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #
 
 # the endpoint models, one file for each group -
+include("types/Actor.jl");
 include("types/Feed.jl");

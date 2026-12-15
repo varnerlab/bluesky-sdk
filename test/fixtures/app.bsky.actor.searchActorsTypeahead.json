@@ -1,0 +1,100 @@
+{
+  "actors": [
+    {
+      "createdAt": "2023-04-12T04:53:57.057Z",
+      "banner": "https://cdn.example.test/banner/1",
+      "displayName": "displayName 1",
+      "handle": "user1.test",
+      "status": {
+        "record": {
+          "$type": "app.bsky.actor.status",
+          "createdAt": "2026-10-20T16:00:37.680Z",
+          "embed": {
+            "$type": "app.bsky.embed.external",
+            "external": {
+              "$type": "app.bsky.embed.external#external",
+              "thumb": {
+                "$type": "blob",
+                "mimeType": "image/jpeg",
+                "ref": {
+                  "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                },
+                "size": 195438
+              },
+              "description": "description 1",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "durationMinutes": 60
+        },
+        "expiresAt": "2026-10-20T17:00:37.680Z",
+        "isActive": false,
+        "uri": "at://did:plc:user1/app.bsky.actor.status/self",
+        "embed": {
+          "$type": "app.bsky.embed.external#view",
+          "external": {
+            "thumb": "https://cdn.example.test/thumb/1",
+            "description": "description 1",
+            "title": "title 1",
+            "uri": "https://stream.place/niedermeyer.online"
+          }
+        },
+        "status": "app.bsky.actor.status#live",
+        "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+        "labels": []
+      },
+      "verification": {
+        "verifiedStatus": "none",
+        "verifications": [],
+        "trustedVerifierStatus": "valid"
+      },
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "none"
+        }
+      },
+      "did": "did:plc:user1",
+      "avatar": "https://cdn.example.test/avatar/1",
+      "labels": []
+    },
+    {
+      "createdAt": "2023-05-21T14:29:53.828Z",
+      "banner": "https://cdn.example.test/banner/2",
+      "displayName": "displayName 2",
+      "handle": "user2.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "all"
+        }
+      },
+      "did": "did:plc:user2",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    },
+    {
+      "createdAt": "2024-10-10T21:52:31.608Z",
+      "banner": "https://cdn.example.test/banner/3",
+      "displayName": "displayName 3",
+      "handle": "user3.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowIncoming": "following"
+        }
+      },
+      "did": "did:plc:user3",
+      "avatar": "https://cdn.example.test/avatar/3",
+      "labels": []
+    }
+  ]
+}

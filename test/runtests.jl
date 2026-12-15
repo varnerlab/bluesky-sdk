@@ -15,4 +15,5 @@ using Test
     include("client.jl")
     include("fixtures.jl")
     include("feed.jl")
+    include("actor.jl")
 end

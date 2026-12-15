@@ -1,0 +1,118 @@
+{
+  "$type": "app.bsky.ageassurance.defs#config",
+  "regions": [
+    {
+      "minAccessAge": 13,
+      "countryCode": "GB",
+      "rules": [
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "full",
+          "age": 18
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+          "access": "safe",
+          "age": 13
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleDefault",
+          "access": "none"
+        }
+      ]
+    },
+    {
+      "minAccessAge": 16,
+      "countryCode": "AU",
+      "rules": [
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAccountNewerThan",
+          "access": "none",
+          "date": "2025-12-10T00:00:00Z"
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "full",
+          "age": 18
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "safe",
+          "age": 16
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+          "access": "safe",
+          "age": 16
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleDefault",
+          "access": "none"
+        }
+      ]
+    },
+    {
+      "minAccessAge": 13,
+      "countryCode": "US",
+      "rules": [
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "full",
+          "age": 18
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+          "access": "safe",
+          "age": 13
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleDefault",
+          "access": "none"
+        }
+      ],
+      "regionCode": "SD"
+    },
+    {
+      "minAccessAge": 13,
+      "countryCode": "US",
+      "rules": [
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "full",
+          "age": 18
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+          "access": "safe",
+          "age": 13
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleDefault",
+          "access": "none"
+        }
+      ],
+      "regionCode": "WY"
+    },
+    {
+      "minAccessAge": 13,
+      "countryCode": "US",
+      "rules": [
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfAssuredOverAge",
+          "access": "full",
+          "age": 18
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleIfDeclaredOverAge",
+          "access": "safe",
+          "age": 13
+        },
+        {
+          "$type": "app.bsky.ageassurance.defs#configRegionRuleDefault",
+          "access": "none"
+        }
+      ],
+      "regionCode": "OH"
+    }
+  ]
+}

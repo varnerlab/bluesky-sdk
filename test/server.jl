@@ -136,3 +136,75 @@ function xrpc_responder(; routes::Dict{String,Function} = Dict{String,Function}(
 
     return respond;
 end
+
+"""
+    EndpointCase
+
+One row of a table-driven test of an endpoint model.
+
+### Fields
+- `model::Type`: the model type.
+- `data::NamedTuple`: data that `build` accepts, with every required key.
+- `columns::Vector{String}`: the columns that `api` returns with the default handler.
+- `rows::Int`: the number of rows that `api` returns from the fixture of the model's method.
+"""
+struct EndpointCase
+    model::Type
+    data::NamedTuple
+    columns::Vector{String}
+    rows::Int
+end
+
+"""
+    required_fields(model::Type) -> Vector{Symbol}
+
+The fields of a model that are typed directly, which `build` requires.
+"""
+function required_fields(model::Type)::Vector{Symbol}
+
+    required = Symbol[];
+    for (name, kind) ∈ zip(fieldnames(model), fieldtypes(model))
+        if ((Nothing <: kind) == false)
+            push!(required, name);
+        end
+    end
+
+    return required;
+end
+
+"""
+    check_endpoint(case::EndpointCase, client::BlueskyClient, base_url::String) -> Nothing
+
+The checks that every endpoint model passes: `build` accepts the data and
+refuses an unknown key and each missing required key, `url` starts with the
+host and the method, and `api` returns the expected rows and columns from the
+fixture of the method.
+"""
+function check_endpoint(case::EndpointCase, client::BlueskyClient, base_url::String)::Nothing
+
+    name = string(nameof(case.model));
+    @testset "$(name)" begin
+        model = build(case.model, case.data);
+        @test model isa case.model
+
+        # an unknown key, and each missing required key -
+        @test_throws ArgumentError build(case.model, merge(case.data, (notAKey = 1,)))
+        for field ∈ required_fields(case.model)
+            pairs = Pair{Symbol,Any}[];
+            for key ∈ keys(case.data)
+                if (key != field)
+                    push!(pairs, key => case.data[key]);
+                end
+            end
+            @test_throws ArgumentError build(case.model, NamedTuple(pairs))
+        end
+
+        # the address, and the table -
+        @test startswith(url(client, model), "$(base_url)/xrpc/$(BlueskySDK._method(case.model))")
+        table = api(client, model);
+        @test nrow(table) == case.rows
+        @test names(table) == case.columns
+    end
+
+    return nothing;
+end

@@ -118,6 +118,16 @@ a table, when the call names no `handler`.
 """
 function _default_handler end
 
+"""
+    _columns(model::Type{<:AbstractBlueskyEndpointModel}) -> Vector{String}
+
+The columns of the one-row table of a model whose answer is a single object,
+for [`process_object_response_dataframe`](@ref). A column `a_b` holds the
+field `b` of the object `a` of the answer; a column without an underscore
+holds a top-level field of the answer.
+"""
+function _columns end
+
 # === THE THREE FACTS OF EACH MODEL ABOVE HERE =============================== #
 
 # === READING THE DATA OF A build(...) CALL BELOW HERE ======================= #
@@ -351,6 +361,33 @@ function _assert_between(value::Union{Nothing,Int64}, low::Int64, high::Int64, f
     if (value < low || value > high)
         throw(ArgumentError("$(name) got $(field) = $(value). Bluesky takes a $(field) " *
             "between $(low) and $(high)."));
+    end
+
+    return value;
+end
+
+"""
+    _assert_items(value::Union{Nothing,Vector{String}}, low::Int64, high::Int64, field::String, name::String)
+
+Return `value` when the list holds between `low` and `high` items, both included.
+
+### Throws
+- `ArgumentError`: when the list holds fewer than `low` or more than `high` items.
+"""
+function _assert_items(value::Union{Nothing,Vector{String}}, low::Int64, high::Int64, field::String,
+    name::String)
+
+    if (isnothing(value) == true)
+        return value;
+    end
+
+    count = length(value);
+    if (count < low || count > high)
+        allowed = "between $(low) and $(high)";
+        if (high == typemax(Int64))
+            allowed = "at least $(low)";
+        end
+        throw(ArgumentError("$(name) got $(count) items in $(field). Bluesky takes $(allowed) items."));
     end
 
     return value;

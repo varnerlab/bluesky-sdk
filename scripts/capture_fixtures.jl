@@ -23,6 +23,7 @@
 # other fixture as it is.
 # =============================================================================
 using BlueskySDK
+import Base64
 import HTTP
 import JSON
 
@@ -170,6 +171,23 @@ function scrub_text(scrubber::Scrubber, text::String)::String
     # an email address -
     if (occursin(EMAIL_PATTERN, text) == true)
         return "account@example.test";
+    end
+
+    # base64 of JSON, e.g. the cursor of a search, can hold a DID: scrub the
+    # JSON inside, and encode it again the way it was encoded -
+    if (startswith(text, "eyJ") == true && occursin('.', text) == false)
+        url_safe = occursin('-', text) || occursin('_', text);
+        standard = replace(text, '-' => '+', '_' => '/');
+        padded = standard * repeat("=", mod(-length(standard), 4));
+        inside = String(Base64.base64decode(padded));
+        encoded = Base64.base64encode(scrub_text(scrubber, inside));
+        if (url_safe == true)
+            encoded = replace(encoded, '+' => '-', '/' => '_');
+        end
+        if (endswith(text, "=") == false)
+            encoded = rstrip(encoded, '=');
+        end
+        return String(encoded);
     end
 
     # every DID inside the text, e.g. in an at:// address or a link to a picture -
@@ -337,6 +355,42 @@ function wanted(name::String)::Bool
 end
 
 """
+    raw(client::BlueskyClient, base_url::String, method::String, pairs::Vector{<:Pair};
+        headers = Pair{String,String}[]) -> Dict{String,Any}
+
+Request `method` and return the answer as Bluesky sent it, without saving a
+fixture. The captures use this function to find their inputs.
+"""
+function raw(client::BlueskyClient, base_url::String, method::String, pairs::Vector{<:Pair};
+    headers::Vector{Pair{String,String}} = Pair{String,String}[])::Dict{String,Any}
+
+    address = "$(base_url)/xrpc/$(method)";
+    query = query_string(pairs);
+    if (isempty(query) == false)
+        address = "$(address)?$(query)";
+    end
+
+    return JSON.parse(String(BlueskySDK._http_get(client, address; headers = headers)));
+end
+
+"""
+    first_post_with(posts::Vector, count_field::String) -> Dict{String,Any}
+
+The first post of `posts` whose count `count_field`, e.g. `"quoteCount"`, is
+above zero, or the first post when none is.
+"""
+function first_post_with(posts::Vector, count_field::String)::Dict{String,Any}
+
+    for post ∈ posts
+        if (get(post, count_field, 0) > 0)
+            return post;
+        end
+    end
+
+    return posts[1];
+end
+
+"""
     main() -> Nothing
 
 Capture every fixture, or the fixtures of the methods named on the command line.
@@ -354,6 +408,98 @@ function main()::Nothing
         capture(client, "app.bsky.feed.getAuthorFeed.page2.json", public,
             "app.bsky.feed.getAuthorFeed",
             ["actor" => "bsky.app", "limit" => 3, "cursor" => first_page["cursor"]]);
+    end
+
+    # the inputs of the post methods: recent posts of bsky.app, its feeds, and its list -
+    recent = raw(client, public, "app.bsky.feed.getAuthorFeed", ["actor" => "bsky.app", "limit" => 50]);
+    own_posts = Any[];
+    replies = Any[];
+    for item ∈ recent["feed"]
+        if (haskey(item, "reason") == true)
+            continue;
+        end
+        push!(own_posts, item["post"]);
+        if (haskey(item, "reply") == true)
+            push!(replies, item["post"]);
+        end
+    end
+    discover = "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot";
+    feeds = raw(client, public, "app.bsky.feed.getActorFeeds", ["actor" => "bsky.app", "limit" => 5])["feeds"];
+    lists = raw(client, public, "app.bsky.graph.getLists", ["actor" => "bsky.app", "limit" => 5])["lists"];
+
+    # the public methods of the actor group -
+    if (wanted("app.bsky.actor.getProfile.json") == true)
+        capture(client, "app.bsky.actor.getProfile.json", public, "app.bsky.actor.getProfile", ["actor" => "bsky.app"]);
+    end
+    if (wanted("app.bsky.actor.getProfiles.json") == true)
+        capture(client, "app.bsky.actor.getProfiles.json", public, "app.bsky.actor.getProfiles",
+            ["actors" => ["bsky.app", "atproto.com"]]);
+    end
+    if (wanted("app.bsky.actor.getSuggestions.json") == true)
+        capture(client, "app.bsky.actor.getSuggestions.json", public, "app.bsky.actor.getSuggestions", ["limit" => 3]);
+    end
+    if (wanted("app.bsky.actor.searchActors.json") == true)
+        capture(client, "app.bsky.actor.searchActors.json", public, "app.bsky.actor.searchActors",
+            ["q" => "federal reserve", "limit" => 3]);
+    end
+    if (wanted("app.bsky.actor.searchActorsTypeahead.json") == true)
+        capture(client, "app.bsky.actor.searchActorsTypeahead.json", public, "app.bsky.actor.searchActorsTypeahead",
+            ["q" => "bsky", "limit" => 3]);
+    end
+    if (wanted("app.bsky.ageassurance.getConfig.json") == true)
+        capture(client, "app.bsky.ageassurance.getConfig.json", public, "app.bsky.ageassurance.getConfig", Pair{String,Any}[]);
+    end
+
+    # the public methods of the feed group -
+    if (wanted("app.bsky.feed.getRepostedBy.json") == true)
+        capture(client, "app.bsky.feed.getRepostedBy.json", public, "app.bsky.feed.getRepostedBy",
+            ["uri" => first_post_with(own_posts, "repostCount")["uri"], "limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getFeed.json") == true)
+        capture(client, "app.bsky.feed.getFeed.json", public, "app.bsky.feed.getFeed", ["feed" => discover, "limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getListFeed.json") == true)
+        capture(client, "app.bsky.feed.getListFeed.json", public, "app.bsky.feed.getListFeed",
+            ["list" => lists[1]["uri"], "limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getPosts.json") == true)
+        missing_post = replace(own_posts[1]["uri"], r"[^/]+$" => "3zzzzzzzzzzzz");
+        capture(client, "app.bsky.feed.getPosts.json", public, "app.bsky.feed.getPosts",
+            ["uris" => [own_posts[1]["uri"], own_posts[2]["uri"], missing_post, own_posts[3]["uri"]]]);
+    end
+    if (wanted("app.bsky.feed.getQuotes.json") == true)
+        capture(client, "app.bsky.feed.getQuotes.json", public, "app.bsky.feed.getQuotes",
+            ["uri" => first_post_with(own_posts, "quoteCount")["uri"], "limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getPostVersions.json") == true)
+        capture(client, "app.bsky.feed.getPostVersions.json", public, "app.bsky.feed.getPostVersions",
+            ["uri" => own_posts[1]["uri"]]);
+    end
+    if (wanted("app.bsky.feed.getPostThread.json") == true)
+        capture(client, "app.bsky.feed.getPostThread.json", public, "app.bsky.feed.getPostThread",
+            ["uri" => first_post_with(replies, "replyCount")["uri"], "depth" => 1, "parentHeight" => 2]);
+    end
+    if (wanted("app.bsky.feed.getActorFeeds.json") == true)
+        capture(client, "app.bsky.feed.getActorFeeds.json", public, "app.bsky.feed.getActorFeeds",
+            ["actor" => "bsky.app", "limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getFeedGenerator.json") == true)
+        capture(client, "app.bsky.feed.getFeedGenerator.json", public, "app.bsky.feed.getFeedGenerator", ["feed" => discover]);
+    end
+    if (wanted("app.bsky.feed.getFeedGenerators.json") == true)
+        capture(client, "app.bsky.feed.getFeedGenerators.json", public, "app.bsky.feed.getFeedGenerators",
+            ["feeds" => [feeds[1]["uri"], feeds[2]["uri"]]]);
+    end
+    if (wanted("app.bsky.feed.getSuggestedFeeds.json") == true)
+        capture(client, "app.bsky.feed.getSuggestedFeeds.json", public, "app.bsky.feed.getSuggestedFeeds", ["limit" => 3]);
+    end
+    if (wanted("app.bsky.feed.getLikes.json") == true)
+        capture(client, "app.bsky.feed.getLikes.json", public, "app.bsky.feed.getLikes",
+            ["uri" => first_post_with(own_posts, "likeCount")["uri"], "limit" => 3]);
+    end
+    if (wanted("app.bsky.embed.getEmbedExternalView.json") == true)
+        capture(client, "app.bsky.embed.getEmbedExternalView.json", public, "app.bsky.embed.getEmbedExternalView",
+            ["url" => "https://docs.bsky.app/blog"]);
     end
 
     return nothing;

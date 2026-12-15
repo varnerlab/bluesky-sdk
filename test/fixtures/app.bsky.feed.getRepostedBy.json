@@ -1,0 +1,37 @@
+{
+  "repostedBy": [
+    {
+      "indexedAt": "2025-10-15T20:55:32.615Z",
+      "createdAt": "2025-10-15T20:50:03.914Z",
+      "banner": "https://cdn.example.test/banner/1",
+      "description": "description 1",
+      "displayName": "displayName 1",
+      "handle": "user1.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user1",
+      "avatar": "https://cdn.example.test/avatar/1",
+      "labels": []
+    },
+    {
+      "indexedAt": "2025-10-15T21:00:56.315Z",
+      "createdAt": "2025-10-15T20:58:54.315Z",
+      "banner": "https://cdn.example.test/banner/2",
+      "description": "description 2",
+      "displayName": "displayName 2",
+      "handle": "user2.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user2",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    }
+  ],
+  "uri": "at://did:plc:user3/app.bsky.feed.post/3n4pynjbnvs2b"
+}

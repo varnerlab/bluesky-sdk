@@ -1,0 +1,234 @@
+{
+  "cursor": "thevids",
+  "feeds": [
+    {
+      "indexedAt": "2026-10-28T17:12:54.788Z",
+      "description": "description 3",
+      "cid": "bafyreig6odglhywpzwm36p4h5jzlc7kbiushd5wbf44woap2kab74fwrju",
+      "did": "did:plc:user1",
+      "acceptsInteractions": true,
+      "uri": "at://did:plc:user2/app.bsky.feed.generator/with-friends",
+      "creator": {
+        "indexedAt": "2026-12-10T19:41:59.347Z",
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "description": "description 1",
+        "handle": "user2.test",
+        "did": "did:plc:user2",
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "avatar": "https://cdn.example.test/avatar/2",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 2",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user2/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 2",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "labels": []
+      },
+      "likeCount": 41441,
+      "avatar": "https://cdn.example.test/avatar/1",
+      "displayName": "displayName 2",
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-01T22:17:13.163Z",
+      "description": "description 4",
+      "cid": "bafyreidzp7765ntj4r3vunnxetmzy7m3m5ebfb75wzn7bhijviny3yvfyi",
+      "did": "did:plc:user3",
+      "acceptsInteractions": true,
+      "uri": "at://did:plc:user2/app.bsky.feed.generator/whats-hot",
+      "creator": {
+        "indexedAt": "2026-12-10T19:41:59.347Z",
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "description": "description 1",
+        "handle": "user2.test",
+        "did": "did:plc:user2",
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "avatar": "https://cdn.example.test/avatar/2",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 2",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user2/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 2",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "labels": []
+      },
+      "likeCount": 39775,
+      "avatar": "https://cdn.example.test/avatar/3",
+      "displayName": "displayName 3",
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-01T22:17:13.453Z",
+      "description": "description 5",
+      "cid": "bafyreic5evaed43fj6c4gctm5fxpjuiy53kqs72jecngotk4z4dektnfwq",
+      "did": "did:plc:user3",
+      "acceptsInteractions": true,
+      "contentMode": "app.bsky.feed.defs#contentModeVideo",
+      "uri": "at://did:plc:user2/app.bsky.feed.generator/thevids",
+      "creator": {
+        "indexedAt": "2026-12-10T19:41:59.347Z",
+        "createdAt": "2023-04-12T04:53:57.057Z",
+        "description": "description 1",
+        "handle": "user2.test",
+        "did": "did:plc:user2",
+        "verification": {
+          "verifiedStatus": "none",
+          "verifications": [],
+          "trustedVerifierStatus": "valid"
+        },
+        "avatar": "https://cdn.example.test/avatar/2",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "status": {
+          "record": {
+            "$type": "app.bsky.actor.status",
+            "createdAt": "2026-10-20T16:00:37.680Z",
+            "embed": {
+              "$type": "app.bsky.embed.external",
+              "external": {
+                "$type": "app.bsky.embed.external#external",
+                "thumb": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreifbiu2m3dnnhmzq4dk6u4227p3xuq3zzqhhzvibhuojnz6unengny"
+                  },
+                  "size": 195438
+                },
+                "description": "description 2",
+                "title": "title 1",
+                "uri": "https://stream.place/niedermeyer.online"
+              }
+            },
+            "status": "app.bsky.actor.status#live",
+            "durationMinutes": 60
+          },
+          "expiresAt": "2026-10-20T17:00:37.680Z",
+          "isActive": false,
+          "uri": "at://did:plc:user2/app.bsky.actor.status/self",
+          "embed": {
+            "$type": "app.bsky.embed.external#view",
+            "external": {
+              "thumb": "https://cdn.example.test/thumb/1",
+              "description": "description 2",
+              "title": "title 1",
+              "uri": "https://stream.place/niedermeyer.online"
+            }
+          },
+          "status": "app.bsky.actor.status#live",
+          "cid": "bafyreihkojqw7p22odgjcbzjh5sh4vrntow24sd4nvntpqnddrd5pqma44",
+          "labels": []
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "labels": []
+      },
+      "likeCount": 7200,
+      "avatar": "https://cdn.example.test/avatar/4",
+      "displayName": "displayName 4",
+      "labels": []
+    }
+  ]
+}
