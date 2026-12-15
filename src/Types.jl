@@ -382,3 +382,7 @@ end
 # the endpoint models, one file for each group -
 include("types/Actor.jl");
 include("types/Feed.jl");
+include("types/Notification.jl");
+include("types/Unspecced.jl");
+include("types/Account.jl");
+include("types/Graph.jl");

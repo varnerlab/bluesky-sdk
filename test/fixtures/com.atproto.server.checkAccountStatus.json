@@ -1,0 +1,11 @@
+{
+  "privateStateValues": 0,
+  "expectedBlobs": 1,
+  "repoBlocks": 408,
+  "validDid": true,
+  "activated": true,
+  "importedBlobs": 1,
+  "repoCommit": "bafyrepocommit",
+  "indexedRecords": 302,
+  "repoRev": "3aaaaaaaaaaaa"
+}

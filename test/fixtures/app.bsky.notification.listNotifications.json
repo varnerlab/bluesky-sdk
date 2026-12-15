@@ -1,0 +1,79 @@
+{
+  "notifications": [
+    {
+      "indexedAt": "2026-12-15T18:09:52.291Z",
+      "record": {
+        "$type": "app.bsky.graph.follow",
+        "createdAt": "2026-12-15T18:09:52.291Z",
+        "subject": "did:plc:account"
+      },
+      "reason": "follow",
+      "uri": "at://did:plc:user1/app.bsky.graph.follow/3n4q2gl2n4w2n",
+      "author": {
+        "indexedAt": "2026-12-13T00:48:26.152Z",
+        "createdAt": "2026-11-30T05:16:36.546Z",
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "followedBy": "at://did:plc:user1/app.bsky.graph.follow/3n4q2gl2n4w2n",
+          "blockedBy": false,
+          "muted": false
+        },
+        "handle": "user1.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "cid": "bafyreibel44uuhkl3ndjadysx462ufbcswikzmdg3337fcghing5hhxd3e",
+      "labels": [],
+      "isRead": true
+    },
+    {
+      "indexedAt": "2026-12-15T17:07:33.516Z",
+      "record": {
+        "$type": "app.bsky.graph.follow",
+        "createdAt": "2026-12-15T17:07:33.516Z",
+        "subject": "did:plc:account"
+      },
+      "reason": "follow",
+      "uri": "at://did:plc:user2/app.bsky.graph.follow/3n4pwswetrj2m",
+      "author": {
+        "indexedAt": "2026-09-25T18:12:40.158Z",
+        "createdAt": "2024-11-19T21:30:35.567Z",
+        "description": "description 1",
+        "handle": "user2.test",
+        "did": "did:plc:user2",
+        "avatar": "https://cdn.example.test/avatar/2",
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "followedBy": "at://did:plc:user2/app.bsky.graph.follow/3n4pwswetrj2m",
+          "blockedBy": false,
+          "muted": false
+        },
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowGroupInvites": "none",
+            "allowIncoming": "none"
+          }
+        },
+        "labels": []
+      },
+      "cid": "bafyreidlgcdl76irrecuws2bohefb2oruv7zokcwmvgzfmtqlcpnzhqx4e",
+      "labels": [],
+      "isRead": true
+    }
+  ],
+  "cursor": "2026-12-15T17:06:56.62Z",
+  "seenAt": "2026-12-15T18:44:08.128Z"
+}

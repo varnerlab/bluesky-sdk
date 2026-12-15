@@ -1,0 +1,235 @@
+{
+  "groups": [
+    {
+      "$type": "app.bsky.notification.getGroupedNotifications#group",
+      "indexedAt": "2026-12-15T18:09:52.291Z",
+      "isRead": false,
+      "kind": {
+        "$type": "app.bsky.notification.getGroupedNotifications#followGroup",
+        "items": [
+          {
+            "actor": "did:plc:user1"
+          }
+        ]
+      },
+      "id": "dIxLfj8I2iVqcRjYTEvvjJ3b6lmcVUTtNx-FnJ3-zj0",
+      "count": 1
+    },
+    {
+      "$type": "app.bsky.notification.getGroupedNotifications#group",
+      "indexedAt": "2026-12-15T17:07:33.516Z",
+      "isRead": false,
+      "kind": {
+        "$type": "app.bsky.notification.getGroupedNotifications#followGroup",
+        "items": [
+          {
+            "actor": "did:plc:user2"
+          },
+          {
+            "actor": "did:plc:user3"
+          },
+          {
+            "actor": "did:plc:user4"
+          },
+          {
+            "actor": "did:plc:user5"
+          },
+          {
+            "actor": "did:plc:user6"
+          }
+        ]
+      },
+      "id": "INvlmTlX8ng-sd6qduBRAMtWGckYQg5cGYWZUlfMywc",
+      "count": 5
+    }
+  ],
+  "relatedViews": [
+    {
+      "$type": "app.bsky.actor.defs#profileViewBasic",
+      "createdAt": "2026-11-30T05:16:36.546Z",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "followedBy": "at://did:plc:user1/app.bsky.graph.follow/3n4q2gl2n4w2n",
+        "blockedBy": false,
+        "muted": false
+      },
+      "handle": "user1.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user1",
+      "avatar": "https://cdn.example.test/avatar/1",
+      "labels": []
+    },
+    {
+      "$type": "app.bsky.actor.defs#profileViewBasic",
+      "createdAt": "2024-11-19T21:30:35.567Z",
+      "viewer": {
+        "knownFollowers": {
+          "followers": [
+            {
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgz7nw72k",
+                "blockedBy": false,
+                "muted": false
+              },
+              "createdAt": "2024-11-13T12:46:46.686Z",
+              "displayName": "displayName 2",
+              "handle": "user7.test",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2026-10-31T23:00:43.486Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user8/app.bsky.graph.verification/3mz7fkyluj22r",
+                    "issuer": "did:plc:user8",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                }
+              },
+              "did": "did:plc:user7",
+              "avatar": "https://cdn.example.test/avatar/3",
+              "labels": []
+            },
+            {
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgz7nwt2k",
+                "blockedBy": false,
+                "muted": false
+              },
+              "createdAt": "2024-07-22T13:23:46.574Z",
+              "displayName": "displayName 3",
+              "handle": "user9.test",
+              "verification": {
+                "verifiedStatus": "valid",
+                "verifications": [
+                  {
+                    "createdAt": "2026-10-31T22:28:35.375Z",
+                    "isValid": true,
+                    "issuerDisplayName": "Bluesky",
+                    "uri": "at://did:plc:user8/app.bsky.graph.verification/3mz7drjsgiz2x",
+                    "issuer": "did:plc:user8",
+                    "issuerHandle": "bsky.app"
+                  }
+                ],
+                "trustedVerifierStatus": "none"
+              },
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "all"
+                }
+              },
+              "did": "did:plc:user9",
+              "avatar": "https://cdn.example.test/avatar/4",
+              "labels": []
+            }
+          ],
+          "count": 2
+        },
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "followedBy": "at://did:plc:user2/app.bsky.graph.follow/3n4pwswetrj2m",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/1",
+      "displayName": "displayName 1",
+      "handle": "user2.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        },
+        "chat": {
+          "allowGroupInvites": "none",
+          "allowIncoming": "none"
+        }
+      },
+      "did": "did:plc:user2",
+      "avatar": "https://cdn.example.test/avatar/2",
+      "labels": []
+    },
+    {
+      "$type": "app.bsky.actor.defs#profileViewBasic",
+      "createdAt": "2026-11-13T07:44:29.870Z",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "followedBy": "at://did:plc:user3/app.bsky.graph.follow/3n4pwqpag752p",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/2",
+      "handle": "user3.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user3",
+      "avatar": "https://cdn.example.test/avatar/5",
+      "labels": []
+    },
+    {
+      "$type": "app.bsky.actor.defs#profileViewBasic",
+      "createdAt": "2024-11-20T15:13:23.773Z",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "followedBy": "at://did:plc:user4/app.bsky.graph.follow/3n4pw5w4fbk2l",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/3",
+      "displayName": "displayName 4",
+      "handle": "user4.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user4",
+      "avatar": "https://cdn.example.test/avatar/6",
+      "labels": []
+    },
+    {
+      "$type": "app.bsky.actor.defs#profileViewBasic",
+      "createdAt": "2024-12-24T14:23:05.542Z",
+      "viewer": {
+        "mutedOnlyReposts": false,
+        "mutedOnlyQuoteposts": false,
+        "followedBy": "at://did:plc:user5/app.bsky.graph.follow/3n4pw4g3m4s2f",
+        "blockedBy": false,
+        "muted": false
+      },
+      "banner": "https://cdn.example.test/banner/4",
+      "displayName": "displayName 4",
+      "handle": "user5.test",
+      "associated": {
+        "activitySubscription": {
+          "allowSubscriptions": "followers"
+        }
+      },
+      "did": "did:plc:user5",
+      "avatar": "https://cdn.example.test/avatar/7",
+      "labels": []
+    }
+  ]
+}

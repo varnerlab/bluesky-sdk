@@ -1,0 +1,64 @@
+{
+  "preferences": {
+    "unverified": {
+      "list": true,
+      "push": true
+    },
+    "chat": {
+      "push": true,
+      "include": "all"
+    },
+    "mention": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "subscribedPost": {
+      "list": true,
+      "push": true
+    },
+    "verified": {
+      "list": true,
+      "push": true
+    },
+    "like": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "follow": {
+      "list": true,
+      "push": false,
+      "include": "all"
+    },
+    "repostViaRepost": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "likeViaRepost": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "quote": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "starterpackJoined": {
+      "list": true,
+      "push": true
+    },
+    "reply": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    },
+    "repost": {
+      "list": true,
+      "push": true,
+      "include": "all"
+    }
+  }
+}

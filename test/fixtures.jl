@@ -15,6 +15,14 @@ const PLACEHOLDER_DID = r"^did:plc:(account|user\d+)$";
 const PLACEHOLDER_HANDLE = r"^(account|user\d+)\.test$";
 const AN_EMAIL = r"^[^@\s/]+@[^@\s/]+\.[A-Za-z]{2,}$";
 
+# an at:// address whose account is named by a handle, not a DID -
+const AT_HANDLE = r"^at://([^/:]+\.[^/]+?)(/|$)";
+
+# the keys of an account's own answers whose value names the account, and the
+# placeholder that each key may hold -
+const ACCOUNT_KEYS = Dict("publicKeyMultibase" => "zPublicKey", "birthDate" => "2000-01-01T00:00:00.000Z",
+    "repoCommit" => "bafyrepocommit", "repoRev" => "3aaaaaaaaaaaa", "accountCreatedAt" => "2026-01-01T00:00:00.000Z");
+
 """
     decoded_json(text::String) -> Union{Nothing,String}
 
@@ -41,8 +49,9 @@ end
 
 Every private value found in a parsed JSON value: a DID that is not a
 placeholder, also inside a value that is base64 of JSON; a handle that is not
-a placeholder; an email address other than `account@example.test`; and a
-token, a JSON web token of three parts.
+a placeholder, also as the account of an at:// address; an email address
+other than `account@example.test`; a token, a JSON web token of three parts;
+and a value of a key of `ACCOUNT_KEYS` other than its placeholder.
 """
 function private_values(value, key::String = "")::Vector{String}
 
@@ -61,6 +70,14 @@ function private_values(value, key::String = "")::Vector{String}
         end
         if (startswith(value, "eyJ") == true && count(==('.'), value) >= 2)
             push!(found, "token");
+        end
+        address = match(AT_HANDLE, value);
+        if (isnothing(address) == false && address.captures[1] != "handle.invalid" &&
+            occursin(PLACEHOLDER_HANDLE, address.captures[1]) == false)
+            push!(found, "handle $(value)");
+        end
+        if (haskey(ACCOUNT_KEYS, key) == true && value != ACCOUNT_KEYS[key])
+            push!(found, key);
         end
         inside = decoded_json(String(value));
         if (isnothing(inside) == false)
@@ -91,6 +108,23 @@ end
     @test "token" in found
     @test "DID did:plc:ar7c4by46qjdydhdevvrndac" in found
     @test length(found) == 5
+end
+
+@testset "the privacy check finds the details of an account" begin
+    raw = JSON.parse("""{"didDoc": {"alsoKnownAs": ["at://someone.bsky.social"],
+        "verificationMethod": [{"publicKeyMultibase": "zQ3shqwJEJyMBsBXCWyCBpUBMqxcon9oHB7mCvx4sSpMdLJwc"}]},
+        "preferences": [{"\$type": "app.bsky.actor.defs#personalDetailsPref", "birthDate": "1990-04-01T00:00:00.000Z"}],
+        "repoCommit": "bafyreigq4zsipbk5w3uqkbmh2w2633c4tcwudryvoqkasibktkzokruc4i", "repoRev": "3n4pvi2jlyf2a",
+        "metadata": {"accountCreatedAt": "2026-03-02T16:40:49.846Z"},
+        "post": "at://did:plc:user1/app.bsky.feed.post/3abc", "account": "at://user1.test", "kept": "at://handle.invalid"}""");
+    found = private_values(raw);
+    @test "handle at://someone.bsky.social" in found
+    @test "publicKeyMultibase" in found
+    @test "birthDate" in found
+    @test "repoCommit" in found
+    @test "repoRev" in found
+    @test "accountCreatedAt" in found
+    @test length(found) == 6
 end
 
 @testset "no fixture holds private data" begin

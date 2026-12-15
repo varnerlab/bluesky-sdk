@@ -1,0 +1,47 @@
+{
+  "preferences": [
+    {
+      "$type": "app.bsky.actor.defs#interestsPref",
+      "tags": [
+        "finance",
+        "science",
+        "sports",
+        "news",
+        "politics"
+      ],
+      "updatedAt": "2026-12-15T16:43:35.082Z"
+    },
+    {
+      "$type": "app.bsky.actor.defs#savedFeedsPrefV2",
+      "items": [
+        {
+          "type": "feed",
+          "id": "3n4pvi275fo2k",
+          "pinned": true,
+          "value": "at://did:plc:user1/app.bsky.feed.generator/whats-hot"
+        },
+        {
+          "type": "timeline",
+          "id": "3n4pvi275fp2k",
+          "pinned": true,
+          "value": "following"
+        },
+        {
+          "type": "feed",
+          "id": "3n4pvi275fq2k",
+          "pinned": true,
+          "value": "at://did:plc:user1/app.bsky.feed.generator/thevids"
+        }
+      ]
+    },
+    {
+      "$type": "app.bsky.actor.defs#bskyAppStatePref"
+    },
+    {
+      "$type": "app.bsky.actor.defs#declaredAgePref",
+      "isOverAge18": true,
+      "isOverAge13": true,
+      "isOverAge16": true
+    }
+  ]
+}

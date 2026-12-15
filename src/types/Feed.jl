@@ -380,3 +380,185 @@ mutable struct MyBlueskyEmbedGetEmbedExternalViewEndpointModel <: AbstractBluesk
     MyBlueskyEmbedGetEmbedExternalViewEndpointModel() = new(); # empty, the build method sets the fields
 end
 
+"""
+    mutable struct MyBlueskyFeedSearchPostsEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.feed.searchPosts`,
+`GET /xrpc/app.bsky.feed.searchPosts` at the account's host, with the token of the signed-in account. This endpoint
+returns the posts that match a search, one row per post. The table's metadata holds `"hitsTotal"`, Bluesky's estimate of the number of posts that match.
+
+### Fields
+- `q::String`: the search text of the posts. Bluesky does not fix its syntax, and recommends the Lucene query syntax, e.g. `"inflation"`.
+- `sort::Union{Nothing,String}`: the order of the posts: `"latest"`, newest first, which Bluesky uses when it is left out, or `"top"`, Bluesky's ranking. Optional; `nothing` leaves it out of the request.
+- `since::Union{Nothing,String}`: the earliest time of a post, included: a date, e.g. `"2026-12-08"`, or a time in UTC, e.g. `"2026-12-08T14:00:00Z"`. Bluesky compares this time with the time it sorts the post by, which can differ from the time the post says it was made. Optional; `nothing` leaves it out of the request.
+- `until::Union{Nothing,String}`: the time before which a post must come, not included, as a date or a time, in the form of `since`. Optional; `nothing` leaves it out of the request.
+- `mentions::Union{Nothing,String}`: an account that the posts mention, as a handle or a DID. Optional; `nothing` leaves it out of the request.
+- `author::Union{Nothing,String}`: the account that wrote the posts, as a handle or a DID. Optional; `nothing` leaves it out of the request.
+- `lang::Union{Nothing,String}`: the language of the posts, as a language code, e.g. `"en"`. Optional; `nothing` leaves it out of the request.
+- `domain::Union{Nothing,String}`: a domain that the posts link to, e.g. `"federalreserve.gov"`. Optional; `nothing` leaves it out of the request.
+- `url::Union{Nothing,String}`: a web address that the posts link to. Optional; `nothing` leaves it out of the request.
+- `tag::Union{Nothing,Vector{String}}`: the hashtags that each post carries, all of them, without the `#`, e.g. `["inflation"]`. Optional; `nothing` leaves it out of the request.
+- `limit::Union{Nothing,Int64}`: the largest number of posts to return, between `1` and `100`. Bluesky returns `25` when it is left out. Optional; `nothing` leaves it out of the request.
+- `cursor::Union{Nothing,String}`: the cursor of the page to start from, from the `"next_cursor"` metadata of an earlier table. Leaving it out starts from the first result. Optional; `nothing` leaves it out of the request.
+
+### Constructors
+- `MyBlueskyFeedSearchPostsEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyFeedSearchPostsEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyFeedSearchPostsEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+    # data -
+    q::String
+    sort::Union{Nothing,String}
+    since::Union{Nothing,String}
+    until::Union{Nothing,String}
+    mentions::Union{Nothing,String}
+    author::Union{Nothing,String}
+    lang::Union{Nothing,String}
+    domain::Union{Nothing,String}
+    url::Union{Nothing,String}
+    tag::Union{Nothing,Vector{String}}
+    limit::Union{Nothing,Int64}
+    cursor::Union{Nothing,String}
+
+    # methods -
+    MyBlueskyFeedSearchPostsEndpointModel() = new(); # empty, the build method sets the fields
+end
+
+"""
+    mutable struct MyBlueskyFeedSearchPostsV2EndpointModel <: AbstractBlueskyFeedEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.feed.searchPostsV2`,
+`GET /xrpc/app.bsky.feed.searchPostsV2` at the account's host, with the token of the signed-in account. This endpoint
+returns the posts that match a search text or filters, one row per post. The table's metadata holds `"hitsTotal"`, Bluesky's estimate of the number of posts that match. The search needs `query` or at least one filter.
+
+### Fields
+- `cursor::Union{Nothing,String}`: the cursor of the page to start from, from the `"next_cursor"` metadata of an earlier table. Leaving it out starts from the first result. Optional; `nothing` leaves it out of the request.
+- `limit::Union{Nothing,Int64}`: the largest number of posts to return, between `1` and `100`. Bluesky returns `25` when it is left out. Optional; `nothing` leaves it out of the request.
+- `query::Union{Nothing,String}`: the search text of the posts, e.g. `"inflation"`. The search needs `query` or at least one filter. Optional; `nothing` leaves it out of the request.
+- `sort::Union{Nothing,String}`: the order of the posts: `"recent"`, newest first, or `"top"`, Bluesky's ranking. Optional; `nothing` leaves it out of the request.
+- `authors::Union{Nothing,Vector{String}}`: accounts, as handles or DIDs; a post must be by one of them. Optional; `nothing` leaves it out of the request.
+- `mentions::Union{Nothing,Vector{String}}`: accounts, as handles or DIDs; a post must mention one of them. Optional; `nothing` leaves it out of the request.
+- `domains::Union{Nothing,Vector{String}}`: domains; a post must link to one of them. Optional; `nothing` leaves it out of the request.
+- `urls::Union{Nothing,Vector{String}}`: web addresses; a post must link to one of them. Optional; `nothing` leaves it out of the request.
+- `embeddedAtUris::Union{Nothing,Vector{String}}`: at:// addresses of records; a post must embed one of them, e.g. quote one of the posts. Optional; `nothing` leaves it out of the request.
+- `hashtags::Union{Nothing,Vector{String}}`: hashtags, without the `#`; a post must carry one of them. Optional; `nothing` leaves it out of the request.
+- `topics::Union{Nothing,Vector{String}}`: topics; a post must declare one of them as its topic. Optional; `nothing` leaves it out of the request.
+- `excludeAuthors::Union{Nothing,Vector{String}}`: accounts, as handles or DIDs, whose posts are left out. Optional; `nothing` leaves it out of the request.
+- `excludeMentions::Union{Nothing,Vector{String}}`: accounts, as handles or DIDs; a post that mentions one of them is left out. Optional; `nothing` leaves it out of the request.
+- `excludeDomains::Union{Nothing,Vector{String}}`: domains; a post that links to one of them is left out. Optional; `nothing` leaves it out of the request.
+- `excludeUrls::Union{Nothing,Vector{String}}`: web addresses; a post that links to one of them is left out. Optional; `nothing` leaves it out of the request.
+- `excludeEmbeddedAtUris::Union{Nothing,Vector{String}}`: at:// addresses of records; a post that embeds one of them is left out. Optional; `nothing` leaves it out of the request.
+- `excludeHashtags::Union{Nothing,Vector{String}}`: hashtags, without the `#`; a post that carries one of them is left out. Optional; `nothing` leaves it out of the request.
+- `since::Union{Nothing,String}`: the earliest time that Bluesky saw a post, included: a date, e.g. `"2026-12-08"`, or a time in UTC, e.g. `"2026-12-08T14:00:00Z"`. Optional; `nothing` leaves it out of the request.
+- `until::Union{Nothing,String}`: the time before which Bluesky saw a post, not included, as a date or a time, in the form of `since`. Bluesky uses the present time when it is left out. Optional; `nothing` leaves it out of the request.
+- `allTime::Union{Nothing,Bool}`: `true` searches every post that Bluesky keeps, in place of only the recent posts. Optional; `nothing` leaves it out of the request.
+- `languages::Union{Nothing,Vector{String}}`: language codes, e.g. `["en"]`; a post must be in one of them. Optional; `nothing` leaves it out of the request.
+- `excludeLanguages::Union{Nothing,Vector{String}}`: language codes; a post in one of them is left out. Optional; `nothing` leaves it out of the request.
+- `hasMedia::Union{Nothing,Bool}`: `true` keeps only the posts with a picture or a video. Optional; `nothing` leaves it out of the request.
+- `hasVideo::Union{Nothing,Bool}`: `true` keeps only the posts with a video. Optional; `nothing` leaves it out of the request.
+- `replyParentUri::Union{Nothing,String}`: the at:// address of a post; only the direct replies to that post are kept. Optional; `nothing` leaves it out of the request.
+- `threadRootUri::Union{Nothing,String}`: the at:// address of the first post of a thread; only the posts of that thread are kept. Optional; `nothing` leaves it out of the request.
+- `excludeReplies::Union{Nothing,Bool}`: `true` leaves out the replies. Bluesky refuses `excludeReplies` and `repliesOnly` together. Optional; `nothing` leaves it out of the request.
+- `repliesOnly::Union{Nothing,Bool}`: `true` keeps only the replies. Bluesky refuses `excludeReplies` and `repliesOnly` together. Optional; `nothing` leaves it out of the request.
+- `following::Union{Nothing,Bool}`: `true` keeps only the posts of the accounts that the signed-in account follows. Optional; `nothing` leaves it out of the request.
+- `queryLanguage::Union{Nothing,String}`: the language of `query`, for the languages whose words Bluesky must split apart: `"ja"`, `"zh"`, `"ko"`, `"th"`, or `"ar"`. Bluesky detects the language when it is left out. Optional; `nothing` leaves it out of the request.
+
+### Constructors
+- `MyBlueskyFeedSearchPostsV2EndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyFeedSearchPostsV2EndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyFeedSearchPostsV2EndpointModel <: AbstractBlueskyFeedEndpointModel
+
+    # data -
+    cursor::Union{Nothing,String}
+    limit::Union{Nothing,Int64}
+    query::Union{Nothing,String}
+    sort::Union{Nothing,String}
+    authors::Union{Nothing,Vector{String}}
+    mentions::Union{Nothing,Vector{String}}
+    domains::Union{Nothing,Vector{String}}
+    urls::Union{Nothing,Vector{String}}
+    embeddedAtUris::Union{Nothing,Vector{String}}
+    hashtags::Union{Nothing,Vector{String}}
+    topics::Union{Nothing,Vector{String}}
+    excludeAuthors::Union{Nothing,Vector{String}}
+    excludeMentions::Union{Nothing,Vector{String}}
+    excludeDomains::Union{Nothing,Vector{String}}
+    excludeUrls::Union{Nothing,Vector{String}}
+    excludeEmbeddedAtUris::Union{Nothing,Vector{String}}
+    excludeHashtags::Union{Nothing,Vector{String}}
+    since::Union{Nothing,String}
+    until::Union{Nothing,String}
+    allTime::Union{Nothing,Bool}
+    languages::Union{Nothing,Vector{String}}
+    excludeLanguages::Union{Nothing,Vector{String}}
+    hasMedia::Union{Nothing,Bool}
+    hasVideo::Union{Nothing,Bool}
+    replyParentUri::Union{Nothing,String}
+    threadRootUri::Union{Nothing,String}
+    excludeReplies::Union{Nothing,Bool}
+    repliesOnly::Union{Nothing,Bool}
+    following::Union{Nothing,Bool}
+    queryLanguage::Union{Nothing,String}
+
+    # methods -
+    MyBlueskyFeedSearchPostsV2EndpointModel() = new(); # empty, the build method sets the fields
+end
+
+"""
+    mutable struct MyBlueskyFeedGetTimelineEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.feed.getTimeline`,
+`GET /xrpc/app.bsky.feed.getTimeline` at the account's host, with the token of the signed-in account. This endpoint
+returns the home timeline of the signed-in account, the recent posts and reposts of the accounts it follows, newest first, one row per item.
+
+### Fields
+- `algorithm::Union{Nothing,String}`: the name of a variant of the timeline. Bluesky's definition leaves the names to the server. Optional; `nothing` leaves it out of the request.
+- `limit::Union{Nothing,Int64}`: the largest number of items to return, between `1` and `100`. Bluesky returns `50` when it is left out. Optional; `nothing` leaves it out of the request.
+- `cursor::Union{Nothing,String}`: the cursor of the page to start from, from the `"next_cursor"` metadata of an earlier table. Leaving it out starts from the newest item. Optional; `nothing` leaves it out of the request.
+- `since::Union{Nothing,String}`: a cursor from the `"startCursor"` metadata of an earlier table. With `since`, Bluesky returns only the items newer than that cursor, newest first. Optional; `nothing` leaves it out of the request.
+
+### Constructors
+- `MyBlueskyFeedGetTimelineEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyFeedGetTimelineEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyFeedGetTimelineEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+    # data -
+    algorithm::Union{Nothing,String}
+    limit::Union{Nothing,Int64}
+    cursor::Union{Nothing,String}
+    since::Union{Nothing,String}
+
+    # methods -
+    MyBlueskyFeedGetTimelineEndpointModel() = new(); # empty, the build method sets the fields
+end
+
+"""
+    mutable struct MyBlueskyFeedGetActorLikesEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.feed.getActorLikes`,
+`GET /xrpc/app.bsky.feed.getActorLikes` at the account's host, with the token of the signed-in account. This endpoint
+returns the posts that the signed-in account liked, newest first, one row per post. Bluesky's definition requires `actor` to be the signed-in account.
+
+### Fields
+- `actor::String`: the signed-in account, as its handle or its DID. Bluesky's definition requires the signed-in account.
+- `limit::Union{Nothing,Int64}`: the largest number of posts to return, between `1` and `100`. Bluesky returns `50` when it is left out. Optional; `nothing` leaves it out of the request.
+- `cursor::Union{Nothing,String}`: the cursor of the page to start from, from the `"next_cursor"` metadata of an earlier table. Leaving it out starts from the newest like. Optional; `nothing` leaves it out of the request.
+
+### Constructors
+- `MyBlueskyFeedGetActorLikesEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyFeedGetActorLikesEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyFeedGetActorLikesEndpointModel <: AbstractBlueskyFeedEndpointModel
+
+    # data -
+    actor::String
+    limit::Union{Nothing,Int64}
+    cursor::Union{Nothing,String}
+
+    # methods -
+    MyBlueskyFeedGetActorLikesEndpointModel() = new(); # empty, the build method sets the fields
+end
+

@@ -681,3 +681,297 @@ function build(model::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel}, dat
 end
 # === app.bsky.embed.getEmbedExternalView ABOVE HERE ======================== #
 
+# === app.bsky.feed.searchPosts BELOW HERE ================================== #
+_method(::Type{MyBlueskyFeedSearchPostsEndpointModel})::String = "app.bsky.feed.searchPosts";
+_host_kind(::Type{MyBlueskyFeedSearchPostsEndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyFeedSearchPostsEndpointModel})::Function = process_posts_response_dataframe;
+
+"""
+    build(model::Type{MyBlueskyFeedSearchPostsEndpointModel}, data::NamedTuple) -> MyBlueskyFeedSearchPostsEndpointModel
+
+Build the endpoint model for `app.bsky.feed.searchPosts` from `data`, and check every value.
+This endpoint returns the posts that match a search, one row per post. The table's metadata holds `"hitsTotal"`, Bluesky's estimate of the number of posts that match.
+
+### Arguments
+- `model::Type{MyBlueskyFeedSearchPostsEndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request, with the keys:
+    - `q::String` (required): the search text of the posts. Bluesky does not fix its syntax, and recommends the Lucene query syntax.
+    - `sort::String` (optional): `"top"` or `"latest"`.
+    - `since::String` (optional): the earliest time of a post, included, as a date or a time.
+    - `until::String` (optional): the time before which a post must come, not included, as a date or a time.
+    - `mentions::String` (optional): an account that the posts mention.
+    - `author::String` (optional): the account that wrote the posts.
+    - `lang::String` (optional): the language of the posts, as a language code.
+    - `domain::String` (optional): a domain that the posts link to.
+    - `url::String` (optional): a web address that the posts link to.
+    - `tag::Vector{String}` (optional): the hashtags that each post carries, all of them, without the `#`.
+    - `limit::Int64` (optional): the largest number of posts to return, between `1` and `100`.
+    - `cursor::String` (optional): the cursor of the page to start from.
+
+  A key that is left out is left out of the request.
+
+### Returns
+- `MyBlueskyFeedSearchPostsEndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments, when `q` is missing or blank, when a value is of the wrong type, when a value is outside the range or the list given for its key, or when `since` or `until` is not a date, such as `"2026-12-08"`, or a time, such as `"2026-12-08T14:00:00Z"`.
+
+### Example
+```julia
+model = build(MyBlueskyFeedSearchPostsEndpointModel, (q = "inflation", since = "2026-12-08", until = "2026-12-09", limit = 25));
+```
+"""
+function build(model::Type{MyBlueskyFeedSearchPostsEndpointModel}, data::NamedTuple)::MyBlueskyFeedSearchPostsEndpointModel
+
+    name = "MyBlueskyFeedSearchPostsEndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build an empty model, fill in its fields from the data, and check each value -
+    endpoint = model();
+    endpoint.q = _assert_text(_required_value(data, :q, String, name), "q", name);
+    endpoint.sort = _assert_one_of(_optional_value(data, :sort, String, name), ["top", "latest"], "sort", name);
+    endpoint.since = _assert_time(_optional_value(data, :since, String, name), "since", name);
+    endpoint.until = _assert_time(_optional_value(data, :until, String, name), "until", name);
+    endpoint.mentions = _optional_value(data, :mentions, String, name);
+    endpoint.author = _optional_value(data, :author, String, name);
+    endpoint.lang = _optional_value(data, :lang, String, name);
+    endpoint.domain = _optional_value(data, :domain, String, name);
+    endpoint.url = _optional_value(data, :url, String, name);
+    endpoint.tag = _optional_value(data, :tag, Vector{String}, name);
+    endpoint.limit = _assert_between(_optional_value(data, :limit, Int64, name), 1, 100, "limit", name);
+    endpoint.cursor = _optional_value(data, :cursor, String, name);
+
+    return endpoint;
+end
+# === app.bsky.feed.searchPosts ABOVE HERE ================================== #
+
+# the parameters of app.bsky.feed.searchPostsV2 that narrow the search, any one of which can stand in for a query -
+const _BLUESKY_SEARCH_FILTERS = [:authors, :mentions, :domains, :urls, :embeddedAtUris, :hashtags, :topics,
+    :excludeAuthors, :excludeMentions, :excludeDomains, :excludeUrls, :excludeEmbeddedAtUris, :excludeHashtags,
+    :since, :until, :languages, :excludeLanguages, :hasMedia, :hasVideo, :replyParentUri, :threadRootUri,
+    :excludeReplies, :repliesOnly, :following];
+
+# === app.bsky.feed.searchPostsV2 BELOW HERE ================================ #
+_method(::Type{MyBlueskyFeedSearchPostsV2EndpointModel})::String = "app.bsky.feed.searchPostsV2";
+_host_kind(::Type{MyBlueskyFeedSearchPostsV2EndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyFeedSearchPostsV2EndpointModel})::Function = process_posts_response_dataframe;
+
+"""
+    build(model::Type{MyBlueskyFeedSearchPostsV2EndpointModel}, data::NamedTuple) -> MyBlueskyFeedSearchPostsV2EndpointModel
+
+Build the endpoint model for `app.bsky.feed.searchPostsV2` from `data`, and check every value.
+This endpoint returns the posts that match a search text or filters, one row per post. The table's metadata holds `"hitsTotal"`, Bluesky's estimate of the number of posts that match. The search needs `query` or at least one filter.
+
+### Arguments
+- `model::Type{MyBlueskyFeedSearchPostsV2EndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request, with the keys:
+    - `cursor::String` (optional): the cursor of the page to start from.
+    - `limit::Int64` (optional): the largest number of posts to return, between `1` and `100`.
+    - `query::String` (optional): the search text of the posts.
+    - `sort::String` (optional): `"recent"` or `"top"`.
+    - `authors::Vector{String}` (optional): accounts; a post must be by one of them.
+    - `mentions::Vector{String}` (optional): accounts; a post must mention one of them.
+    - `domains::Vector{String}` (optional): domains; a post must link to one of them.
+    - `urls::Vector{String}` (optional): web addresses; a post must link to one of them.
+    - `embeddedAtUris::Vector{String}` (optional): at:// addresses of records; a post must embed one of them.
+    - `hashtags::Vector{String}` (optional): hashtags, without the `#`; a post must carry one of them.
+    - `topics::Vector{String}` (optional): topics; a post must declare one of them.
+    - `excludeAuthors::Vector{String}` (optional): accounts whose posts are left out.
+    - `excludeMentions::Vector{String}` (optional): accounts; a post that mentions one of them is left out.
+    - `excludeDomains::Vector{String}` (optional): domains; a post that links to one of them is left out.
+    - `excludeUrls::Vector{String}` (optional): web addresses; a post that links to one of them is left out.
+    - `excludeEmbeddedAtUris::Vector{String}` (optional): at:// addresses; a post that embeds one of them is left out.
+    - `excludeHashtags::Vector{String}` (optional): hashtags; a post that carries one of them is left out.
+    - `since::String` (optional): the earliest time that Bluesky saw a post, included, as a date or a time.
+    - `until::String` (optional): the time before which Bluesky saw a post, not included, as a date or a time.
+    - `allTime::Bool` (optional): `true` searches every post, in place of only the recent posts.
+    - `languages::Vector{String}` (optional): language codes; a post must be in one of them.
+    - `excludeLanguages::Vector{String}` (optional): language codes; a post in one of them is left out.
+    - `hasMedia::Bool` (optional): `true` keeps only the posts with a picture or a video.
+    - `hasVideo::Bool` (optional): `true` keeps only the posts with a video.
+    - `replyParentUri::String` (optional): the at:// address of a post, to keep only its direct replies.
+    - `threadRootUri::String` (optional): the at:// address of the first post of a thread, to keep only that thread.
+    - `excludeReplies::Bool` (optional): `true` leaves out the replies.
+    - `repliesOnly::Bool` (optional): `true` keeps only the replies.
+    - `following::Bool` (optional): `true` keeps only the posts of the accounts that the signed-in account follows.
+    - `queryLanguage::String` (optional): `"ja"`, `"zh"`, `"ko"`, `"th"`, or `"ar"`.
+
+  A key that is left out is left out of the request.
+
+### Returns
+- `MyBlueskyFeedSearchPostsV2EndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments, when a value is of the wrong type, when a value is outside the range or the list given for its key, when `since` or `until` is not a date, such as `"2026-12-08"`, or a time, such as `"2026-12-08T14:00:00Z"`, when `data` has neither `query` nor a filter, or when `excludeReplies` and `repliesOnly` are both `true`.
+
+### Example
+```julia
+model = build(MyBlueskyFeedSearchPostsV2EndpointModel, (query = "inflation", languages = ["en"], excludeReplies = true, limit = 25));
+```
+"""
+function build(model::Type{MyBlueskyFeedSearchPostsV2EndpointModel}, data::NamedTuple)::MyBlueskyFeedSearchPostsV2EndpointModel
+
+    name = "MyBlueskyFeedSearchPostsV2EndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build an empty model, fill in its fields from the data, and check each value -
+    endpoint = model();
+    endpoint.cursor = _optional_value(data, :cursor, String, name);
+    endpoint.limit = _assert_between(_optional_value(data, :limit, Int64, name), 1, 100, "limit", name);
+    endpoint.query = _optional_value(data, :query, String, name);
+    endpoint.sort = _assert_one_of(_optional_value(data, :sort, String, name), ["recent", "top"], "sort", name);
+    endpoint.authors = _optional_value(data, :authors, Vector{String}, name);
+    endpoint.mentions = _optional_value(data, :mentions, Vector{String}, name);
+    endpoint.domains = _optional_value(data, :domains, Vector{String}, name);
+    endpoint.urls = _optional_value(data, :urls, Vector{String}, name);
+    endpoint.embeddedAtUris = _optional_value(data, :embeddedAtUris, Vector{String}, name);
+    endpoint.hashtags = _optional_value(data, :hashtags, Vector{String}, name);
+    endpoint.topics = _optional_value(data, :topics, Vector{String}, name);
+    endpoint.excludeAuthors = _optional_value(data, :excludeAuthors, Vector{String}, name);
+    endpoint.excludeMentions = _optional_value(data, :excludeMentions, Vector{String}, name);
+    endpoint.excludeDomains = _optional_value(data, :excludeDomains, Vector{String}, name);
+    endpoint.excludeUrls = _optional_value(data, :excludeUrls, Vector{String}, name);
+    endpoint.excludeEmbeddedAtUris = _optional_value(data, :excludeEmbeddedAtUris, Vector{String}, name);
+    endpoint.excludeHashtags = _optional_value(data, :excludeHashtags, Vector{String}, name);
+    endpoint.since = _assert_time(_optional_value(data, :since, String, name), "since", name);
+    endpoint.until = _assert_time(_optional_value(data, :until, String, name), "until", name);
+    endpoint.allTime = _optional_value(data, :allTime, Bool, name);
+    endpoint.languages = _optional_value(data, :languages, Vector{String}, name);
+    endpoint.excludeLanguages = _optional_value(data, :excludeLanguages, Vector{String}, name);
+    endpoint.hasMedia = _optional_value(data, :hasMedia, Bool, name);
+    endpoint.hasVideo = _optional_value(data, :hasVideo, Bool, name);
+    endpoint.replyParentUri = _optional_value(data, :replyParentUri, String, name);
+    endpoint.threadRootUri = _optional_value(data, :threadRootUri, String, name);
+    endpoint.excludeReplies = _optional_value(data, :excludeReplies, Bool, name);
+    endpoint.repliesOnly = _optional_value(data, :repliesOnly, Bool, name);
+    endpoint.following = _optional_value(data, :following, Bool, name);
+    endpoint.queryLanguage = _assert_one_of(_optional_value(data, :queryLanguage, String, name), ["ja", "zh", "ko", "th", "ar"], "queryLanguage", name);
+
+    # Bluesky needs a search text or at least one filter: a list with an item, a text, or true -
+    has_query = (isnothing(endpoint.query) == false && isempty(strip(endpoint.query)) == false);
+    has_filter = false;
+    for field ∈ _BLUESKY_SEARCH_FILTERS
+        value = getfield(endpoint, field);
+        if (isa(value, Vector) == true)
+            has_filter = has_filter || (isempty(value) == false);
+        elseif (isa(value, Bool) == true)
+            has_filter = has_filter || value;
+        elseif (isnothing(value) == false)
+            has_filter = true;
+        end
+    end
+    if (has_query == false && has_filter == false)
+        throw(ArgumentError("$(name) needs a query or at least one filter, such as authors or hashtags."));
+    end
+
+    # Bluesky refuses the two reply filters together -
+    if (endpoint.excludeReplies == true && endpoint.repliesOnly == true)
+        throw(ArgumentError("$(name) got excludeReplies = true and repliesOnly = true. Bluesky refuses the two together."));
+    end
+
+    return endpoint;
+end
+# === app.bsky.feed.searchPostsV2 ABOVE HERE ================================ #
+
+# === app.bsky.feed.getTimeline BELOW HERE ================================== #
+_method(::Type{MyBlueskyFeedGetTimelineEndpointModel})::String = "app.bsky.feed.getTimeline";
+_host_kind(::Type{MyBlueskyFeedGetTimelineEndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyFeedGetTimelineEndpointModel})::Function = process_feed_response_dataframe;
+
+"""
+    build(model::Type{MyBlueskyFeedGetTimelineEndpointModel}, data::NamedTuple) -> MyBlueskyFeedGetTimelineEndpointModel
+
+Build the endpoint model for `app.bsky.feed.getTimeline` from `data`, and check every value.
+This endpoint returns the home timeline of the signed-in account, the recent posts and reposts of the accounts it follows, newest first, one row per item.
+
+### Arguments
+- `model::Type{MyBlueskyFeedGetTimelineEndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request, with the keys:
+    - `algorithm::String` (optional): the name of a variant of the timeline.
+    - `limit::Int64` (optional): the largest number of items to return, between `1` and `100`.
+    - `cursor::String` (optional): the cursor of the page to start from.
+    - `since::String` (optional): a cursor from the `"startCursor"` metadata of an earlier table, to return only newer items.
+
+  A key that is left out is left out of the request.
+
+### Returns
+- `MyBlueskyFeedGetTimelineEndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments, when a value is of the wrong type, or when a value is outside the range or the list given for its key.
+
+### Example
+```julia
+model = build(MyBlueskyFeedGetTimelineEndpointModel, (limit = 50,));
+```
+"""
+function build(model::Type{MyBlueskyFeedGetTimelineEndpointModel}, data::NamedTuple)::MyBlueskyFeedGetTimelineEndpointModel
+
+    name = "MyBlueskyFeedGetTimelineEndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build an empty model, fill in its fields from the data, and check each value -
+    endpoint = model();
+    endpoint.algorithm = _optional_value(data, :algorithm, String, name);
+    endpoint.limit = _assert_between(_optional_value(data, :limit, Int64, name), 1, 100, "limit", name);
+    endpoint.cursor = _optional_value(data, :cursor, String, name);
+    endpoint.since = _optional_value(data, :since, String, name);
+
+    return endpoint;
+end
+# === app.bsky.feed.getTimeline ABOVE HERE ================================== #
+
+# === app.bsky.feed.getActorLikes BELOW HERE ================================ #
+_method(::Type{MyBlueskyFeedGetActorLikesEndpointModel})::String = "app.bsky.feed.getActorLikes";
+_host_kind(::Type{MyBlueskyFeedGetActorLikesEndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyFeedGetActorLikesEndpointModel})::Function = process_feed_response_dataframe;
+
+"""
+    build(model::Type{MyBlueskyFeedGetActorLikesEndpointModel}, data::NamedTuple) -> MyBlueskyFeedGetActorLikesEndpointModel
+
+Build the endpoint model for `app.bsky.feed.getActorLikes` from `data`, and check every value.
+This endpoint returns the posts that the signed-in account liked, newest first, one row per post. Bluesky's definition requires `actor` to be the signed-in account.
+
+### Arguments
+- `model::Type{MyBlueskyFeedGetActorLikesEndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request, with the keys:
+    - `actor::String` (required): the account, as a handle or a DID.
+    - `limit::Int64` (optional): the largest number of posts to return, between `1` and `100`.
+    - `cursor::String` (optional): the cursor of the page to start from.
+
+  A key that is left out is left out of the request.
+
+### Returns
+- `MyBlueskyFeedGetActorLikesEndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments, when `actor` is missing or blank, when a value is of the wrong type, or when a value is outside the range or the list given for its key.
+
+### Example
+```julia
+model = build(MyBlueskyFeedGetActorLikesEndpointModel, (actor = "varnerlab.bsky.social", limit = 50));
+```
+"""
+function build(model::Type{MyBlueskyFeedGetActorLikesEndpointModel}, data::NamedTuple)::MyBlueskyFeedGetActorLikesEndpointModel
+
+    name = "MyBlueskyFeedGetActorLikesEndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build an empty model, fill in its fields from the data, and check each value -
+    endpoint = model();
+    endpoint.actor = _assert_text(_required_value(data, :actor, String, name), "actor", name);
+    endpoint.limit = _assert_between(_optional_value(data, :limit, Int64, name), 1, 100, "limit", name);
+    endpoint.cursor = _optional_value(data, :cursor, String, name);
+
+    return endpoint;
+end
+# === app.bsky.feed.getActorLikes ABOVE HERE ================================ #
+

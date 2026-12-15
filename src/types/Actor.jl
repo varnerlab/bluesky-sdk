@@ -150,3 +150,45 @@ mutable struct MyBlueskyAgeassuranceGetConfigEndpointModel <: AbstractBlueskyAct
     MyBlueskyAgeassuranceGetConfigEndpointModel() = new(); # empty, the build method sets the fields
 end
 
+"""
+    mutable struct MyBlueskyActorGetPreferencesEndpointModel <: AbstractBlueskyActorEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.actor.getPreferences`,
+`GET /xrpc/app.bsky.actor.getPreferences` at the account's host, with the token of the signed-in account. This endpoint
+returns the settings of the signed-in account in the Bluesky app, e.g. its saved feeds and its interests, as one row with the column `preferences`, a list of settings.
+
+### Constructors
+- `MyBlueskyActorGetPreferencesEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyActorGetPreferencesEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyActorGetPreferencesEndpointModel <: AbstractBlueskyActorEndpointModel
+
+    # methods -
+    MyBlueskyActorGetPreferencesEndpointModel() = new(); # empty, the build method sets the fields
+end
+
+"""
+    mutable struct MyBlueskyAgeassuranceGetStateEndpointModel <: AbstractBlueskyActorEndpointModel
+
+Endpoint model for the Bluesky method `app.bsky.ageassurance.getState`,
+`GET /xrpc/app.bsky.ageassurance.getState` at the account's host, with the token of the signed-in account. This endpoint
+returns the age-assurance state of the signed-in account in one region, as one row.
+
+### Fields
+- `countryCode::String`: the country, as a two-letter code, e.g. `"US"`.
+- `regionCode::Union{Nothing,String}`: the region of the country, e.g. `"NY"`. Optional; `nothing` leaves it out of the request.
+
+### Constructors
+- `MyBlueskyAgeassuranceGetStateEndpointModel()`: returns an empty instance. Use the [`build`](@ref) method,
+  `build(MyBlueskyAgeassuranceGetStateEndpointModel, data::NamedTuple)`, to fill in the fields and to check them.
+"""
+mutable struct MyBlueskyAgeassuranceGetStateEndpointModel <: AbstractBlueskyActorEndpointModel
+
+    # data -
+    countryCode::String
+    regionCode::Union{Nothing,String}
+
+    # methods -
+    MyBlueskyAgeassuranceGetStateEndpointModel() = new(); # empty, the build method sets the fields
+end
+

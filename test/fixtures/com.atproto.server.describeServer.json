@@ -1,0 +1,12 @@
+{
+  "links": {
+    "termsOfService": "https://bsky.social/about/support/tos",
+    "privacyPolicy": "https://bsky.social/about/support/privacy-policy"
+  },
+  "did": "did:plc:user1",
+  "inviteCodeRequired": false,
+  "availableUserDomains": [
+    ".bsky.social"
+  ],
+  "phoneVerificationRequired": true
+}

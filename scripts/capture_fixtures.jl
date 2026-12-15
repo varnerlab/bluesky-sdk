@@ -47,6 +47,13 @@ const DID_PATTERN = r"did:plc:[a-z2-7]{24}|did:web:[A-Za-z0-9.%_-]+(?::[A-Za-z0-
 # a text that is an email address, and a text that is a token -
 const EMAIL_PATTERN = r"^[^@\s/]+@[^@\s/]+\.[A-Za-z]{2,}$";
 
+# an at:// address whose account is named by a handle, not a DID -
+const AT_HANDLE_PATTERN = r"^at://([^/:]+\.[^/]+?)(/|$)";
+
+# the keys of the account's own answers whose value names the account, and their placeholders -
+const ACCOUNT_KEYS = Dict("publicKeyMultibase" => "zPublicKey", "birthDate" => "2000-01-01T00:00:00.000Z",
+    "repoCommit" => "bafyrepocommit", "repoRev" => "3aaaaaaaaaaaa", "accountCreatedAt" => "2026-01-01T00:00:00.000Z");
+
 """
     Scrubber
 
@@ -55,6 +62,7 @@ gets the same placeholder at every place in the fixture.
 
 ### Fields
 - `account_did::Union{Nothing,String}`: the DID of the signed-in account, which becomes `did:plc:account`.
+- `account_handle::Union{Nothing,String}`: the handle of the signed-in account, which becomes `account.test`.
 - `dids::Dict{String,String}`: each DID seen, and its placeholder.
 - `handles::Dict{String,String}`: each handle seen, and its placeholder.
 - `texts::Dict{String,String}`: each text seen under a key of `TEXT_KEYS` or `MEDIA_KEYS`, and its placeholder.
@@ -63,6 +71,7 @@ gets the same placeholder at every place in the fixture.
 """
 mutable struct Scrubber
     account_did::Union{Nothing,String}
+    account_handle::Union{Nothing,String}
     dids::Dict{String,String}
     handles::Dict{String,String}
     texts::Dict{String,String}
@@ -71,13 +80,24 @@ mutable struct Scrubber
 end
 
 """
-    new_scrubber(account_did::Union{Nothing,String}) -> Scrubber
+    new_scrubber(account_did::Union{Nothing,String}, account_handle::Union{Nothing,String}) -> Scrubber
 
-An empty `Scrubber` for one fixture.
+A `Scrubber` for one fixture, which knows the placeholders of the signed-in
+account before it reads the fixture, so that the handle of the account in an
+at:// address becomes `account.test` wherever it comes in the fixture.
 """
-function new_scrubber(account_did::Union{Nothing,String})::Scrubber
-    return Scrubber(account_did, Dict{String,String}(), Dict{String,String}(),
+function new_scrubber(account_did::Union{Nothing,String}, account_handle::Union{Nothing,String})::Scrubber
+
+    scrubber = Scrubber(account_did, account_handle, Dict{String,String}(), Dict{String,String}(),
         Dict{String,String}(), Dict{String,Int}(), 1);
+    if (isnothing(account_did) == false)
+        scrubber.dids[account_did] = "did:plc:account";
+    end
+    if (isnothing(account_handle) == false)
+        scrubber.handles[account_handle] = "account.test";
+    end
+
+    return scrubber;
 end
 
 """
@@ -193,6 +213,13 @@ function scrub_text(scrubber::Scrubber, text::String)::String
         return String(encoded);
     end
 
+    # an at:// address that names its account by a handle -
+    address = match(AT_HANDLE_PATTERN, text);
+    if (isnothing(address) == false && address.captures[1] != "handle.invalid")
+        handle = String(address.captures[1]);
+        text = replace(text, "at://$(handle)" => "at://$(handle_placeholder!(scrubber, handle, nothing))"; count = 1);
+    end
+
     # every DID inside the text, e.g. in an at:// address or a link to a picture -
     scrubbed = text;
     for found ∈ collect(eachmatch(DID_PATTERN, text))
@@ -241,6 +268,8 @@ function scrub(scrubber::Scrubber, value)
             object[key] = handle_placeholder!(scrubber, String(item), did_placeholder);
         elseif (key == "email" && isa(item, AbstractString) == true)
             object[key] = "account@example.test";
+        elseif (haskey(ACCOUNT_KEYS, key) == true && isa(item, AbstractString) == true)
+            object[key] = ACCOUNT_KEYS[key];
         elseif (in(key, TEXT_KEYS) == true && isa(item, AbstractString) == true)
             object[key] = text_placeholder!(scrubber, key, String(item));
         elseif (in(key, MEDIA_KEYS) == true && isa(item, AbstractString) == true)
@@ -303,7 +332,8 @@ end
 
 """
     capture(client::BlueskyClient, name::String, base_url::String, method::String,
-        pairs::Vector{<:Pair}; account_did = nothing, headers = Pair{String,String}[]) -> Dict{String,Any}
+        pairs::Vector{<:Pair}; account_did = nothing, account_handle = nothing,
+        headers = Pair{String,String}[]) -> Dict{String,Any}
 
 Request `method` at `base_url` with the parameters `pairs`, write the trimmed
 and scrubbed answer to `test/fixtures/<name>`, and return the answer as Bluesky
@@ -311,6 +341,7 @@ sent it, so that a later capture can take its inputs from the answer.
 """
 function capture(client::BlueskyClient, name::String, base_url::String, method::String,
     pairs::Vector{<:Pair}; account_did::Union{Nothing,String} = nothing,
+    account_handle::Union{Nothing,String} = nothing,
     headers::Vector{Pair{String,String}} = Pair{String,String}[])::Dict{String,Any}
 
     address = "$(base_url)/xrpc/$(method)";
@@ -321,7 +352,7 @@ function capture(client::BlueskyClient, name::String, base_url::String, method::
 
     body = BlueskySDK._http_get(client, address; headers = headers);
     answer = JSON.parse(String(body));
-    saved = scrub(new_scrubber(account_did), trim(answer));
+    saved = scrub(new_scrubber(account_did, account_handle), trim(answer));
 
     path = joinpath(FIXTURE_DIR, name);
     open(path, "w") do io
@@ -504,6 +535,66 @@ function main()::Nothing
     if (wanted("app.bsky.embed.getEmbedExternalView.json") == true)
         capture(client, "app.bsky.embed.getEmbedExternalView.json", public, "app.bsky.embed.getEmbedExternalView",
             ["url" => "https://docs.bsky.app/blog"]);
+    end
+
+    # the methods that need sign-in, each with its parameters -
+    signed_in = Pair{String,Vector{Pair{String,Any}}}[
+        "app.bsky.feed.searchPosts" => ["q" => "inflation", "since" => "2026-12-08T14:00:00Z",
+            "until" => "2026-12-08T15:00:00Z", "limit" => 5],
+        "app.bsky.feed.searchPostsV2" => ["query" => "inflation", "limit" => 5],
+        "app.bsky.feed.getTimeline" => ["limit" => 3],
+        "app.bsky.feed.getActorLikes" => ["actor" => "", "limit" => 3],
+        "app.bsky.actor.getPreferences" => Pair{String,Any}[],
+        "app.bsky.notification.getPreferences" => Pair{String,Any}[],
+        "app.bsky.notification.getUnreadCount" => Pair{String,Any}[],
+        "app.bsky.unspecced.getAgeAssuranceState" => Pair{String,Any}[],
+        "app.bsky.ageassurance.getState" => ["countryCode" => "US"],
+        "com.atproto.server.checkAccountStatus" => Pair{String,Any}[],
+        "com.atproto.server.describeServer" => Pair{String,Any}[],
+        "com.atproto.server.getSession" => Pair{String,Any}[],
+        "app.bsky.graph.getBlocks" => ["limit" => 3],
+        "app.bsky.graph.getMutes" => ["limit" => 3],
+        "app.bsky.notification.listActivitySubscriptions" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedOnboardingUsers" => ["limit" => 3],
+        "app.bsky.unspecced.getSuggestedUsers" => ["limit" => 3],
+        "app.bsky.graph.getListBlocks" => ["limit" => 3],
+        "app.bsky.graph.getListMutes" => ["limit" => 3],
+        "app.bsky.notification.listNotifications" => ["limit" => 3],
+        "app.bsky.notification.getGroupedNotifications" => ["limit" => 3],
+        "app.bsky.bookmark.getBookmarks" => ["limit" => 3],
+        "app.bsky.draft.getDrafts" => ["limit" => 3]];
+
+    # sign in only when the command line asks for a method that needs sign-in -
+    asked = Pair{String,Vector{Pair{String,Any}}}[];
+    for (method, pairs) ∈ signed_in
+        if (wanted("$(method).json") == true)
+            push!(asked, method => pairs);
+        end
+    end
+    if (isempty(asked) == true)
+        return nothing;
+    end
+    session = BlueskySDK._session!(client);
+    headers = ["Authorization" => "Bearer $(session.access_jwt)"];
+
+    # each capture at the account's host; a refusal is printed, and the next capture goes on -
+    for (method, pairs) ∈ asked
+        parameters = Pair{String,Any}[];
+        for (key, value) ∈ pairs
+            if (key == "actor")
+                value = session.did;
+            end
+            push!(parameters, key => value);
+        end
+        try
+            capture(client, "$(method).json", client.account_base_url, method, parameters;
+                account_did = session.did, account_handle = session.handle, headers = headers);
+        catch exception
+            if (isa(exception, BlueskyError) == false)
+                rethrow();
+            end
+            println(rpad("$(method).json", 60), "  refused: ", sprint(showerror, exception));
+        end
     end
 
     return nothing;

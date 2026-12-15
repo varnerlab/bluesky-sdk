@@ -1,0 +1,41 @@
+{
+  "didDoc": {
+    "alsoKnownAs": [
+      "at://account.test"
+    ],
+    "id": "did:plc:account",
+    "@context": [
+      "https://www.w3.org/ns/did/v1",
+      "https://w3id.org/security/multikey/v1",
+      "https://w3id.org/security/suites/secp256k1-2019/v1",
+      "https://w3id.org/security/suites/ecdsa-2019/v1"
+    ],
+    "service": [
+      {
+        "type": "AtprotoPersonalDataServer",
+        "id": "#atproto_pds",
+        "serviceEndpoint": "https://scalycap.us-west.host.bsky.network"
+      }
+    ],
+    "verificationMethod": [
+      {
+        "controller": "did:plc:account",
+        "publicKeyMultibase": "zPublicKey",
+        "type": "Multikey",
+        "id": "did:plc:account#atproto"
+      },
+      {
+        "controller": "did:plc:account",
+        "publicKeyMultibase": "zPublicKey",
+        "type": "Multikey",
+        "id": "did:plc:account#atproto_kem"
+      }
+    ]
+  },
+  "handle": "account.test",
+  "emailConfirmed": false,
+  "active": true,
+  "did": "did:plc:account",
+  "emailAuthFactor": false,
+  "email": "account@example.test"
+}

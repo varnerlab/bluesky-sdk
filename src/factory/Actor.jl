@@ -280,3 +280,91 @@ function build(model::Type{MyBlueskyAgeassuranceGetConfigEndpointModel}, data::N
 end
 # === app.bsky.ageassurance.getConfig ABOVE HERE ============================ #
 
+# === app.bsky.actor.getPreferences BELOW HERE ============================== #
+_method(::Type{MyBlueskyActorGetPreferencesEndpointModel})::String = "app.bsky.actor.getPreferences";
+_host_kind(::Type{MyBlueskyActorGetPreferencesEndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyActorGetPreferencesEndpointModel})::Function = process_object_response_dataframe;
+_columns(::Type{MyBlueskyActorGetPreferencesEndpointModel})::Vector{String} = ["preferences"];
+
+"""
+    build(model::Type{MyBlueskyActorGetPreferencesEndpointModel}, data::NamedTuple) -> MyBlueskyActorGetPreferencesEndpointModel
+
+Build the endpoint model for `app.bsky.actor.getPreferences` from `data`, and check every value.
+This endpoint returns the settings of the signed-in account in the Bluesky app, e.g. its saved feeds and its interests, as one row with the column `preferences`, a list of settings.
+
+### Arguments
+- `model::Type{MyBlueskyActorGetPreferencesEndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request. This method takes no parameters, so `data` is the empty `NamedTuple()`.
+
+### Returns
+- `MyBlueskyActorGetPreferencesEndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments.
+
+### Example
+```julia
+model = build(MyBlueskyActorGetPreferencesEndpointModel, NamedTuple());
+```
+"""
+function build(model::Type{MyBlueskyActorGetPreferencesEndpointModel}, data::NamedTuple)::MyBlueskyActorGetPreferencesEndpointModel
+
+    name = "MyBlueskyActorGetPreferencesEndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build the model, which has no fields -
+    endpoint = model();
+
+    return endpoint;
+end
+# === app.bsky.actor.getPreferences ABOVE HERE ============================== #
+
+# === app.bsky.ageassurance.getState BELOW HERE ============================= #
+_method(::Type{MyBlueskyAgeassuranceGetStateEndpointModel})::String = "app.bsky.ageassurance.getState";
+_host_kind(::Type{MyBlueskyAgeassuranceGetStateEndpointModel})::Symbol = :account;
+_default_handler(::Type{MyBlueskyAgeassuranceGetStateEndpointModel})::Function = process_object_response_dataframe;
+_columns(::Type{MyBlueskyAgeassuranceGetStateEndpointModel})::Vector{String} = ["state_status", "state_access", "state_lastInitiatedAt", "metadata_accountCreatedAt"];
+
+"""
+    build(model::Type{MyBlueskyAgeassuranceGetStateEndpointModel}, data::NamedTuple) -> MyBlueskyAgeassuranceGetStateEndpointModel
+
+Build the endpoint model for `app.bsky.ageassurance.getState` from `data`, and check every value.
+This endpoint returns the age-assurance state of the signed-in account in one region, as one row.
+
+### Arguments
+- `model::Type{MyBlueskyAgeassuranceGetStateEndpointModel}`: the type of the model to build.
+- `data::NamedTuple`: the data of the request, with the keys:
+    - `countryCode::String` (required): the country, as a two-letter code.
+    - `regionCode::String` (optional): the region of the country.
+
+  A key that is left out is left out of the request.
+
+### Returns
+- `MyBlueskyAgeassuranceGetStateEndpointModel`: the model, ready to pass to [`api`](@ref).
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not listed under Arguments, when `countryCode` is missing or blank, or when a value is of the wrong type.
+
+### Example
+```julia
+model = build(MyBlueskyAgeassuranceGetStateEndpointModel, (countryCode = "US",));
+```
+"""
+function build(model::Type{MyBlueskyAgeassuranceGetStateEndpointModel}, data::NamedTuple)::MyBlueskyAgeassuranceGetStateEndpointModel
+
+    name = "MyBlueskyAgeassuranceGetStateEndpointModel";
+
+    # refuse a key that this endpoint does not have -
+    _assert_keys(data, model, name);
+
+    # build an empty model, fill in its fields from the data, and check each value -
+    endpoint = model();
+    endpoint.countryCode = _assert_text(_required_value(data, :countryCode, String, name), "countryCode", name);
+    endpoint.regionCode = _optional_value(data, :regionCode, String, name);
+
+    return endpoint;
+end
+# === app.bsky.ageassurance.getState ABOVE HERE ============================= #
+

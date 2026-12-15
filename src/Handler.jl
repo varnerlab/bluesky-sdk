@@ -109,6 +109,69 @@ account that liked the post, with the prefix `actor_`.
 const BLUESKY_LIKE_COLUMNS = vcat(["indexedAt", "createdAt"], "actor_" .* _BLUESKY_PROFILE_VIEW_FIELDS);
 
 """
+    BLUESKY_LIST_COLUMNS
+
+The columns of a table of lists, `app.bsky.graph.defs#listView`: `uri`,
+`cid`, the 14 fields of the account that made the list with the prefix
+`creator_`, then `name`, `purpose` (e.g.
+`"app.bsky.graph.defs#modlist"` for a moderation list), `description`,
+`descriptionFacets`, `avatar`, `listItemCount`, `labels`, `viewer`, and
+`indexedAt`.
+"""
+const BLUESKY_LIST_COLUMNS = vcat(["uri", "cid"], "creator_" .* _BLUESKY_PROFILE_VIEW_FIELDS,
+    ["name", "purpose", "description", "descriptionFacets", "avatar", "listItemCount", "labels", "viewer",
+    "indexedAt"]);
+
+"""
+    BLUESKY_NOTIFICATION_COLUMNS
+
+The columns of a table of notifications: `uri` and `cid` of the record that
+caused the notification, e.g. a like or a follow, the 14 fields of the
+account that made the record with the prefix `author_`, then `reason` (e.g.
+`"like"`, `"follow"`, or `"reply"`), `reasonSubject` (the at:// address of the
+post that was liked, reposted, or quoted), `record` (the whole record),
+`starterPack`, `isRead`, `indexedAt`, and `labels`.
+"""
+const BLUESKY_NOTIFICATION_COLUMNS = vcat(["uri", "cid"], "author_" .* _BLUESKY_PROFILE_VIEW_FIELDS,
+    ["reason", "reasonSubject", "record", "starterPack", "isRead", "indexedAt", "labels"]);
+
+"""
+    BLUESKY_NOTIFICATION_GROUP_COLUMNS
+
+The columns of a table of groups of notifications: `id`, `isRead`,
+`indexedAt`, `count` (the number of notifications in the group), `kind` (e.g.
+`"likeGroup"`, `"followGroup"`, or `"replyNotification"`), then the fields of
+the kind with the prefix `kind_`: `post`, `parent`, `viaRepost`, `actor`,
+`starterPack`, `generator`, and `items`. A kind has only some of these fields;
+the others are `missing`.
+"""
+const BLUESKY_NOTIFICATION_GROUP_COLUMNS = ["id", "isRead", "indexedAt", "count", "kind", "kind_post",
+    "kind_parent", "kind_viaRepost", "kind_actor", "kind_starterPack", "kind_generator", "kind_items"];
+
+"""
+    BLUESKY_BOOKMARK_COLUMNS
+
+The columns of a table of saved posts: `subject_uri` and `subject_cid`, the
+address and the content hash of the saved post, `createdAt`, the time the post
+was saved, `type` (`"post"`, `"notFound"` for a deleted post, or `"blocked"`
+for a post that Bluesky does not show), then the columns of
+[`BLUESKY_POST_COLUMNS`](@ref), which are `missing` for a deleted or blocked
+post except `uri`.
+"""
+const BLUESKY_BOOKMARK_COLUMNS = vcat(["subject_uri", "subject_cid", "createdAt", "type"], BLUESKY_POST_COLUMNS);
+
+"""
+    BLUESKY_DRAFT_COLUMNS
+
+The columns of a table of drafts: `id`, then the fields of the draft with the
+prefix `draft_`: `deviceId`, `deviceName`, `posts` (the posts of the draft, a
+thread when there are several), `langs`, `postgateEmbeddingRules`, and
+`threadgateAllow`; then `createdAt` and `updatedAt`.
+"""
+const BLUESKY_DRAFT_COLUMNS = ["id", "draft_deviceId", "draft_deviceName", "draft_posts", "draft_langs",
+    "draft_postgateEmbeddingRules", "draft_threadgateAllow", "createdAt", "updatedAt"];
+
+"""
     _time_columns(columns::Vector{String}) -> Vector{String}
 
 The columns of a table that hold a time stamp: the columns whose name ends in
@@ -299,6 +362,33 @@ function _thread_uri(node)
 end
 
 """
+    _item_kind(node) -> String
+
+The kind of an item that can stand for a post: `"post"` for a
+`threadViewPost` or a `postView`, `"notFound"` for a `notFoundPost`,
+`"blocked"` for a `blockedPost`, and `"unknown"` for any other item. The kind
+comes from the item's `\$type`, or from its fields when it has no `\$type`.
+"""
+function _item_kind(node)::String
+
+    if (isa(node, AbstractDict) == false)
+        return "unknown";
+    end
+
+    type_name = get(node, "\$type", "");
+    if (endswith(type_name, "#threadViewPost") == true || endswith(type_name, "#postView") == true ||
+        haskey(node, "post") == true)
+        return "post";
+    elseif (endswith(type_name, "#notFoundPost") == true || haskey(node, "notFound") == true)
+        return "notFound";
+    elseif (endswith(type_name, "#blockedPost") == true || haskey(node, "blocked") == true)
+        return "blocked";
+    end
+
+    return "unknown";
+end
+
+"""
     _thread_row(node, depth::Int64, parent_uri) -> Dict{String,Any}
 
 The row of one item of a thread: its depth, the address of the post it
@@ -309,18 +399,7 @@ has only its `uri` among the post columns.
 """
 function _thread_row(node, depth::Int64, parent_uri)::Dict{String,Any}
 
-    # the type of the item, by its $type, or by its fields when it has no $type -
-    kind = "unknown";
-    if (isa(node, AbstractDict) == true)
-        type_name = get(node, "\$type", "");
-        if (endswith(type_name, "#threadViewPost") == true || haskey(node, "post") == true)
-            kind = "post";
-        elseif (endswith(type_name, "#notFoundPost") == true || haskey(node, "notFound") == true)
-            kind = "notFound";
-        elseif (endswith(type_name, "#blockedPost") == true || haskey(node, "blocked") == true)
-            kind = "blocked";
-        end
-    end
+    kind = _item_kind(node);
 
     # the post columns: the whole post, or only the address -
     row = _post_row(missing);
@@ -619,6 +698,165 @@ function process_object_response_dataframe(model::Type, body::String)::DataFrame
     rows = [_object_row(parsed, columns)];
 
     return _table(rows, columns, _time_columns(columns));
+end
+
+"""
+    process_lists_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn an answer that holds lists of accounts, the list `lists`, into a table,
+one row per list.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per list, with the columns of [`BLUESKY_LIST_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_lists_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for list ∈ _items(parsed, ["lists"])
+        push!(rows, _object_row(list, BLUESKY_LIST_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_LIST_COLUMNS, _time_columns(BLUESKY_LIST_COLUMNS));
+end
+
+"""
+    process_notifications_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the notifications of `app.bsky.notification.listNotifications` into a
+table, one row per notification.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per notification, with the columns of [`BLUESKY_NOTIFICATION_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_notifications_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for notification ∈ _items(parsed, ["notifications"])
+        push!(rows, _object_row(notification, BLUESKY_NOTIFICATION_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_NOTIFICATION_COLUMNS, _time_columns(BLUESKY_NOTIFICATION_COLUMNS));
+end
+
+"""
+    process_notification_groups_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the groups of `app.bsky.notification.getGroupedNotifications` into a
+table, one row per group. The column `kind` holds the name of the group's
+kind, e.g. `"followGroup"`, without the name of the method before it.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per group, with the columns of [`BLUESKY_NOTIFICATION_GROUP_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_notification_groups_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for group ∈ _items(parsed, ["groups"])
+        row = _object_row(group, BLUESKY_NOTIFICATION_GROUP_COLUMNS);
+
+        # the kind is the part of its $type after the #, e.g. followGroup -
+        row["kind"] = missing;
+        kind = _value(group, "kind");
+        if (isa(kind, AbstractDict) == true && isa(get(kind, "\$type", nothing), AbstractString) == true)
+            row["kind"] = String(last(split(kind["\$type"], '#')));
+        end
+        push!(rows, row);
+    end
+
+    return _table(rows, BLUESKY_NOTIFICATION_GROUP_COLUMNS, _time_columns(BLUESKY_NOTIFICATION_GROUP_COLUMNS));
+end
+
+"""
+    process_bookmarks_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the saved posts of `app.bsky.bookmark.getBookmarks` into a table, one
+row per saved post. A saved post that was deleted, or that Bluesky does not
+show, is a row with its address and its type.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per saved post, with the columns of [`BLUESKY_BOOKMARK_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_bookmarks_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for bookmark ∈ _items(parsed, ["bookmarks"])
+
+        # the post columns: the whole post, or only the address -
+        item = _value(bookmark, "item");
+        kind = _item_kind(item);
+        row = _post_row(missing);
+        if (kind == "post")
+            row = _post_row(item);
+        elseif (isa(item, AbstractDict) == true)
+            row["uri"] = _value(item, "uri");
+        end
+
+        # the saved post's address, and the time it was saved -
+        saved = _object_row(bookmark, ["subject_uri", "subject_cid", "createdAt"]);
+        merge!(row, saved);
+        row["type"] = kind;
+        push!(rows, row);
+    end
+
+    return _table(rows, BLUESKY_BOOKMARK_COLUMNS, _time_columns(BLUESKY_BOOKMARK_COLUMNS));
+end
+
+"""
+    process_drafts_response_dataframe(model::Type, body::String) -> DataFrame
+
+Turn the drafts of `app.bsky.draft.getDrafts` into a table, one row per draft.
+
+### Arguments
+- `model::Type`: the type of the model whose answer this is.
+- `body::String`: the JSON text of one page of the answer.
+
+### Returns
+- `DataFrame`: one row per draft, with the columns of [`BLUESKY_DRAFT_COLUMNS`](@ref). An empty list gives zero rows with the same columns.
+
+### Throws
+- `ErrorException`: when the answer is not a JSON object.
+"""
+function process_drafts_response_dataframe(model::Type, body::String)::DataFrame
+
+    parsed = _parse_object(body, model);
+    rows = Dict{String,Any}[];
+    for draft ∈ _items(parsed, ["drafts"])
+        push!(rows, _object_row(draft, BLUESKY_DRAFT_COLUMNS));
+    end
+
+    return _table(rows, BLUESKY_DRAFT_COLUMNS, _time_columns(BLUESKY_DRAFT_COLUMNS));
 end
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

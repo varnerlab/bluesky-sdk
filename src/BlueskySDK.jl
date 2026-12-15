@@ -15,6 +15,10 @@ module BlueskySDK
     include("Factory.jl")    # the keyword constructor of the client, the shared build helpers, and url(...)
     include("factory/Actor.jl")
     include("factory/Feed.jl")
+    include("factory/Notification.jl")
+    include("factory/Unspecced.jl")
+    include("factory/Account.jl")
+    include("factory/Graph.jl")
     include("Handler.jl")    # the functions that turn an answer into a table
     include("Network.jl")    # the paced HTTP calls, with retries, and api(...)
 
@@ -32,14 +36,19 @@ module BlueskySDK
     export process_posts_response_dataframe, process_feed_response_dataframe
     export process_actors_response_dataframe, process_thread_response_dataframe
     export process_feed_generators_response_dataframe, process_likes_response_dataframe
-    export process_object_response_dataframe
+    export process_object_response_dataframe, process_lists_response_dataframe
+    export process_notifications_response_dataframe, process_notification_groups_response_dataframe
+    export process_bookmarks_response_dataframe, process_drafts_response_dataframe
     export BLUESKY_POST_COLUMNS, BLUESKY_FEED_COLUMNS, BLUESKY_ACTOR_COLUMNS, BLUESKY_THREAD_COLUMNS
-    export BLUESKY_FEED_GENERATOR_COLUMNS, BLUESKY_LIKE_COLUMNS
+    export BLUESKY_FEED_GENERATOR_COLUMNS, BLUESKY_LIKE_COLUMNS, BLUESKY_LIST_COLUMNS
+    export BLUESKY_NOTIFICATION_COLUMNS, BLUESKY_NOTIFICATION_GROUP_COLUMNS, BLUESKY_BOOKMARK_COLUMNS
+    export BLUESKY_DRAFT_COLUMNS
 
     # the models of the actor group -
     export MyBlueskyActorGetProfileEndpointModel, MyBlueskyActorGetProfilesEndpointModel
     export MyBlueskyActorGetSuggestionsEndpointModel, MyBlueskyActorSearchActorsEndpointModel
     export MyBlueskyActorSearchActorsTypeaheadEndpointModel, MyBlueskyAgeassuranceGetConfigEndpointModel
+    export MyBlueskyActorGetPreferencesEndpointModel, MyBlueskyAgeassuranceGetStateEndpointModel
 
     # the models of the feed group -
     export MyBlueskyFeedGetAuthorFeedEndpointModel, MyBlueskyFeedGetRepostedByEndpointModel
@@ -49,6 +58,27 @@ module BlueskySDK
     export MyBlueskyFeedGetActorFeedsEndpointModel, MyBlueskyFeedGetFeedGeneratorEndpointModel
     export MyBlueskyFeedGetFeedGeneratorsEndpointModel, MyBlueskyFeedGetSuggestedFeedsEndpointModel
     export MyBlueskyFeedGetLikesEndpointModel, MyBlueskyEmbedGetEmbedExternalViewEndpointModel
+    export MyBlueskyFeedSearchPostsEndpointModel, MyBlueskyFeedSearchPostsV2EndpointModel
+    export MyBlueskyFeedGetTimelineEndpointModel, MyBlueskyFeedGetActorLikesEndpointModel
+
+    # the models of the notification group -
+    export MyBlueskyNotificationGetPreferencesEndpointModel, MyBlueskyNotificationGetUnreadCountEndpointModel
+    export MyBlueskyNotificationListActivitySubscriptionsEndpointModel
+    export MyBlueskyNotificationListNotificationsEndpointModel
+    export MyBlueskyNotificationGetGroupedNotificationsEndpointModel
+
+    # the models of the unspecced group -
+    export MyBlueskyUnspeccedGetAgeAssuranceStateEndpointModel
+    export MyBlueskyUnspeccedGetSuggestedOnboardingUsersEndpointModel, MyBlueskyUnspeccedGetSuggestedUsersEndpointModel
+
+    # the models of the account group -
+    export MyBlueskyServerCheckAccountStatusEndpointModel, MyBlueskyServerDescribeServerEndpointModel
+    export MyBlueskyServerGetSessionEndpointModel, MyBlueskyBookmarkGetBookmarksEndpointModel
+    export MyBlueskyDraftGetDraftsEndpointModel
+
+    # the models of the graph group -
+    export MyBlueskyGraphGetBlocksEndpointModel, MyBlueskyGraphGetMutesEndpointModel
+    export MyBlueskyGraphGetListBlocksEndpointModel, MyBlueskyGraphGetListMutesEndpointModel
 
     # the hosts -
     export BLUESKY_PUBLIC_BASE_URL, BLUESKY_ACCOUNT_BASE_URL, BLUESKY_RELAY_BASE_URL

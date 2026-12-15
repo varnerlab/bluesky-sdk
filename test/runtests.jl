@@ -17,4 +17,5 @@ using Test
     include("feed.jl")
     include("actor.jl")
     include("session.jl")
+    include("signed_in.jl")
 end

@@ -1,0 +1,655 @@
+{
+  "detectedQueryLanguages": [],
+  "cursor": "eyJzIjpbMTUuNDc5OTg2LCJkaWQ6cGxjOnVzZXIxIiwiM240bnNxZTczNXMydyJdLCJvIjoiMjAyNi0xMi0xNVQxOTowOTozN1oifQ",
+  "posts": [
+    {
+      "indexedAt": "2026-12-12T20:01:27.651Z",
+      "cid": "bafyreid26majey2zd6fl2vtlib7kbnxmcdzuqsmrztfxhvttx3fkkwgt4m",
+      "repostCount": 160,
+      "bookmarkCount": 10,
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-12T20:01:26.420Z",
+        "embed": {
+          "$type": "app.bsky.embed.video",
+          "video": {
+            "$type": "blob",
+            "mimeType": "video/mp4",
+            "ref": {
+              "$link": "bafkreibfftnfpwaachnmorumilufgvmwcc6a5f3zmcyy2nsjmpasphxq6y"
+            },
+            "size": 12899964
+          },
+          "aspectRatio": {
+            "height": 1440,
+            "width": 2560
+          }
+        },
+        "text": "text 1",
+        "facets": [
+          {
+            "index": {
+              "byteEnd": 152,
+              "byteStart": 73
+            },
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#link",
+                "uri": "https://newsletter.platypuseconomics.com/p/inflation-isnt-just-high-its-getting"
+              }
+            ]
+          }
+        ]
+      },
+      "uri": "at://did:plc:user2/app.bsky.feed.post/3n4ip536amn2e",
+      "author": {
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "following": "at://did:plc:account/app.bsky.graph.follow/3n4pvgsycti2k",
+          "blockedBy": false,
+          "muted": false
+        },
+        "createdAt": "2023-05-03T23:53:58.552Z",
+        "banner": "https://cdn.example.test/banner/1",
+        "displayName": "displayName 1",
+        "handle": "user2.test",
+        "verification": {
+          "verifiedStatus": "valid",
+          "verifications": [
+            {
+              "createdAt": "2026-01-09T15:00:03.192Z",
+              "isValid": true,
+              "issuerDisplayName": "Bluesky",
+              "uri": "at://did:plc:user3/app.bsky.graph.verification/3mbyr5vjuk325",
+              "issuer": "did:plc:user3",
+              "issuerHandle": "bsky.app"
+            }
+          ],
+          "trustedVerifierStatus": "none"
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user2",
+        "avatar": "https://cdn.example.test/avatar/1",
+        "labels": []
+      },
+      "likeCount": 465,
+      "quoteCount": 4,
+      "replyCount": 18,
+      "embed": {
+        "$type": "app.bsky.embed.video#view",
+        "playlist": "https://cdn.example.test/playlist/1",
+        "cid": "bafkreibfftnfpwaachnmorumilufgvmwcc6a5f3zmcyy2nsjmpasphxq6y",
+        "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreibfftnfpwaachnmorumilufgvmwcc6a5f3zmcyy2nsjmpasphxq6y/thumbnail.jpg",
+        "aspectRatio": {
+          "height": 1440,
+          "width": 2560
+        }
+      },
+      "viewer": {
+        "threadMuted": false,
+        "embeddingDisabled": false,
+        "bookmarked": false
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-14T20:57:48.553Z",
+      "cid": "bafyreib2mtx6zoqwnb4yvxc6ye6pmcenbqnqo2rrmkhkfd5jiqnf4f4xka",
+      "repostCount": 109,
+      "bookmarkCount": 9,
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-14T20:57:42.398Z",
+        "embed": {
+          "$type": "app.bsky.embed.images",
+          "images": [
+            {
+              "image": {
+                "$type": "blob",
+                "mimeType": "image/jpeg",
+                "ref": {
+                  "$link": "bafkreics3ptuueqzcghc6wjojucxwnk5h37sonuja4k2vlsypjtoj3ll5a"
+                },
+                "size": 568611
+              },
+              "alt": "alt 1",
+              "aspectRatio": {
+                "height": 1600,
+                "width": 2400
+              }
+            }
+          ]
+        },
+        "langs": [
+          "en"
+        ],
+        "text": "text 2"
+      },
+      "uri": "at://did:plc:user4/app.bsky.feed.post/3n4nt7jkg3k2w",
+      "author": {
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "blockedBy": false,
+          "muted": false
+        },
+        "createdAt": "2024-11-16T19:22:19.072Z",
+        "displayName": "displayName 2",
+        "handle": "user4.test",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user4",
+        "avatar": "https://cdn.example.test/avatar/2",
+        "labels": []
+      },
+      "likeCount": 179,
+      "quoteCount": 9,
+      "replyCount": 8,
+      "embed": {
+        "$type": "app.bsky.embed.images#view",
+        "images": [
+          {
+            "thumb": "https://cdn.example.test/thumb/1",
+            "fullsize": "https://cdn.example.test/fullsize/1",
+            "alt": "alt 1",
+            "aspectRatio": {
+              "height": 1600,
+              "width": 2400
+            }
+          }
+        ]
+      },
+      "viewer": {
+        "threadMuted": false,
+        "embeddingDisabled": false,
+        "bookmarked": false
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-12T18:21:23.148Z",
+      "cid": "bafyreid7zvnqkf6xj2kdnrot6szanruvz6cikiceqmpf7qulfxyofqkfta",
+      "repostCount": 16,
+      "bookmarkCount": 59,
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-12T18:21:21.115Z",
+        "embed": {
+          "$type": "app.bsky.embed.recordWithMedia",
+          "media": {
+            "$type": "app.bsky.embed.images",
+            "images": [
+              {
+                "image": {
+                  "$type": "blob",
+                  "mimeType": "image/jpeg",
+                  "ref": {
+                    "$link": "bafkreibeq6xxu743sp3awz2g5c2nr4qvrqsetcmdipcj2tieeknkprhh2q"
+                  },
+                  "size": 1946539
+                },
+                "alt": "alt 1",
+                "aspectRatio": {
+                  "height": 2575,
+                  "width": 3068
+                }
+              }
+            ]
+          },
+          "record": {
+            "$type": "app.bsky.embed.record",
+            "record": {
+              "uri": "at://did:plc:user5/app.bsky.feed.post/3n4ggaxyh422c",
+              "cid": "bafyreifaa2vyeujdr3h5eiqdr2iylqnv4mhdtafta4jda7fvxnemyqfbua"
+            }
+          }
+        },
+        "langs": [
+          "en"
+        ],
+        "text": "text 5",
+        "facets": [
+          {
+            "index": {
+              "byteEnd": 21,
+              "byteStart": 11
+            },
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#tag",
+                "tag": "inflation"
+              }
+            ]
+          }
+        ]
+      },
+      "uri": "at://did:plc:user5/app.bsky.feed.post/3n4ijk3wxtk2n",
+      "author": {
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "blockedBy": false,
+          "muted": false
+        },
+        "createdAt": "2023-11-14T13:33:44.993Z",
+        "banner": "https://cdn.example.test/banner/2",
+        "displayName": "displayName 3",
+        "handle": "user5.test",
+        "pronouns": "pronouns 1",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowIncoming": "none"
+          }
+        },
+        "did": "did:plc:user5",
+        "avatar": "https://cdn.example.test/avatar/3",
+        "labels": []
+      },
+      "likeCount": 146,
+      "quoteCount": 0,
+      "replyCount": 1,
+      "embed": {
+        "$type": "app.bsky.embed.recordWithMedia#view",
+        "media": {
+          "$type": "app.bsky.embed.images#view",
+          "images": [
+            {
+              "thumb": "https://cdn.example.test/thumb/2",
+              "fullsize": "https://cdn.example.test/fullsize/2",
+              "alt": "alt 1",
+              "aspectRatio": {
+                "height": 2575,
+                "width": 3068
+              }
+            }
+          ]
+        },
+        "record": {
+          "record": {
+            "indexedAt": "2026-12-11T22:17:15.755Z",
+            "cid": "bafyreifaa2vyeujdr3h5eiqdr2iylqnv4mhdtafta4jda7fvxnemyqfbua",
+            "repostCount": 21,
+            "value": {
+              "$type": "app.bsky.feed.post",
+              "createdAt": "2026-12-11T22:17:14.277Z",
+              "embed": {
+                "$type": "app.bsky.embed.recordWithMedia",
+                "media": {
+                  "$type": "app.bsky.embed.images",
+                  "images": [
+                    {
+                      "image": {
+                        "$type": "blob",
+                        "mimeType": "image/jpeg",
+                        "ref": {
+                          "$link": "bafkreig35pgxpakld5qeo4nnpz7ydvyflfkf2dulcrwnrodosy5pqqsqri"
+                        },
+                        "size": 1961196
+                      },
+                      "alt": "alt 1",
+                      "aspectRatio": {
+                        "height": 1374,
+                        "width": 3777
+                      }
+                    }
+                  ]
+                },
+                "record": {
+                  "$type": "app.bsky.embed.record",
+                  "record": {
+                    "uri": "at://did:plc:user5/app.bsky.feed.post/3n3zv5fzr6k2u",
+                    "cid": "bafyreiavdva3eywqsvkacpdczpi4rsudq3vkfeel2wcbbyf22nsmb7xwdy"
+                  }
+                }
+              },
+              "langs": [
+                "en"
+              ],
+              "text": "text 4",
+              "facets": [
+                {
+                  "index": {
+                    "byteEnd": 47,
+                    "byteStart": 43
+                  },
+                  "features": [
+                    {
+                      "$type": "app.bsky.richtext.facet#tag",
+                      "tag": "xwg"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 55,
+                    "byteStart": 48
+                  },
+                  "features": [
+                    {
+                      "$type": "app.bsky.richtext.facet#tag",
+                      "tag": "fatfur"
+                    }
+                  ]
+                },
+                {
+                  "index": {
+                    "byteEnd": 66,
+                    "byteStart": 56
+                  },
+                  "features": [
+                    {
+                      "$type": "app.bsky.richtext.facet#tag",
+                      "tag": "inflation"
+                    }
+                  ]
+                }
+              ]
+            },
+            "uri": "at://did:plc:user5/app.bsky.feed.post/3n4ggaxyh422c",
+            "author": {
+              "viewer": {
+                "mutedOnlyReposts": false,
+                "mutedOnlyQuoteposts": false,
+                "blockedBy": false,
+                "muted": false
+              },
+              "createdAt": "2023-11-14T13:33:44.993Z",
+              "banner": "https://cdn.example.test/banner/2",
+              "displayName": "displayName 3",
+              "handle": "user5.test",
+              "pronouns": "pronouns 1",
+              "associated": {
+                "activitySubscription": {
+                  "allowSubscriptions": "followers"
+                },
+                "chat": {
+                  "allowIncoming": "none"
+                }
+              },
+              "did": "did:plc:user5",
+              "avatar": "https://cdn.example.test/avatar/3",
+              "labels": []
+            },
+            "likeCount": 125,
+            "quoteCount": 2,
+            "replyCount": 3,
+            "$type": "app.bsky.embed.record#viewRecord",
+            "embeds": [
+              {
+                "$type": "app.bsky.embed.recordWithMedia#view",
+                "media": {
+                  "$type": "app.bsky.embed.images#view",
+                  "images": [
+                    {
+                      "thumb": "https://cdn.example.test/thumb/3",
+                      "fullsize": "https://cdn.example.test/fullsize/3",
+                      "alt": "alt 1",
+                      "aspectRatio": {
+                        "height": 1374,
+                        "width": 3777
+                      }
+                    }
+                  ]
+                },
+                "record": {
+                  "record": {
+                    "indexedAt": "2026-12-06T22:39:06.644Z",
+                    "cid": "bafyreiavdva3eywqsvkacpdczpi4rsudq3vkfeel2wcbbyf22nsmb7xwdy",
+                    "repostCount": 22,
+                    "value": {
+                      "$type": "app.bsky.feed.post",
+                      "createdAt": "2026-12-06T22:39:04.311Z",
+                      "embed": {
+                        "$type": "app.bsky.embed.recordWithMedia",
+                        "media": {
+                          "$type": "app.bsky.embed.images",
+                          "images": [
+                            {
+                              "image": {
+                                "$type": "blob",
+                                "mimeType": "image/jpeg",
+                                "ref": {
+                                  "$link": "bafkreifs5xryzysijjuc2dvblkzl5jg7wjmp66pz4s3bgxxzyghgcoomfi"
+                                },
+                                "size": 1795070
+                              },
+                              "alt": "alt 1",
+                              "aspectRatio": {
+                                "height": 2085,
+                                "width": 2702
+                              }
+                            }
+                          ]
+                        },
+                        "record": {
+                          "$type": "app.bsky.embed.record",
+                          "record": {
+                            "uri": "at://did:plc:user5/app.bsky.feed.post/3n3v7lkej6c2r",
+                            "cid": "bafyreigj4i4hfljgxyni2ppvyi2mqerdljsuhavgo5k5ctu6rt3gi3yoai"
+                          }
+                        }
+                      },
+                      "langs": [
+                        "en"
+                      ],
+                      "text": "text 3",
+                      "facets": [
+                        {
+                          "index": {
+                            "byteEnd": 24,
+                            "byteStart": 20
+                          },
+                          "features": [
+                            {
+                              "$type": "app.bsky.richtext.facet#tag",
+                              "tag": "xwg"
+                            }
+                          ]
+                        },
+                        {
+                          "index": {
+                            "byteEnd": 33,
+                            "byteStart": 25
+                          },
+                          "features": [
+                            {
+                              "$type": "app.bsky.richtext.facet#tag",
+                              "tag": "fatfurs"
+                            }
+                          ]
+                        },
+                        {
+                          "index": {
+                            "byteEnd": 41,
+                            "byteStart": 34
+                          },
+                          "features": [
+                            {
+                              "$type": "app.bsky.richtext.facet#tag",
+                              "tag": "fatfur"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    "uri": "at://did:plc:user5/app.bsky.feed.post/3n3zv5fzr6k2u",
+                    "author": {
+                      "viewer": {
+                        "mutedOnlyReposts": false,
+                        "mutedOnlyQuoteposts": false,
+                        "blockedBy": false,
+                        "muted": false
+                      },
+                      "createdAt": "2023-11-14T13:33:44.993Z",
+                      "banner": "https://cdn.example.test/banner/2",
+                      "displayName": "displayName 3",
+                      "handle": "user5.test",
+                      "pronouns": "pronouns 1",
+                      "associated": {
+                        "activitySubscription": {
+                          "allowSubscriptions": "followers"
+                        },
+                        "chat": {
+                          "allowIncoming": "none"
+                        }
+                      },
+                      "did": "did:plc:user5",
+                      "avatar": "https://cdn.example.test/avatar/3",
+                      "labels": []
+                    },
+                    "likeCount": 95,
+                    "quoteCount": 1,
+                    "replyCount": 0,
+                    "$type": "app.bsky.embed.record#viewRecord",
+                    "labels": []
+                  }
+                }
+              }
+            ],
+            "labels": []
+          }
+        }
+      },
+      "viewer": {
+        "threadMuted": false,
+        "embeddingDisabled": false,
+        "bookmarked": false
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-15T18:19:15.943Z",
+      "cid": "bafyreigkarr44p54thqb6nvlou5zvpprg6rhfuzbt3fcx4qj3w3gbtwdoi",
+      "repostCount": 30,
+      "bookmarkCount": 5,
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-15T18:19:15.578Z",
+        "langs": [
+          "en"
+        ],
+        "text": "text 6",
+        "facets": [
+          {
+            "$type": "app.bsky.richtext.facet",
+            "index": {
+              "byteEnd": 75,
+              "byteStart": 61
+            },
+            "features": [
+              {
+                "$type": "app.bsky.richtext.facet#mention",
+                "did": "did:plc:user7"
+              }
+            ]
+          }
+        ]
+      },
+      "uri": "at://did:plc:user6/app.bsky.feed.post/3n4q2t4m4522y",
+      "author": {
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "blockedBy": false,
+          "muted": false
+        },
+        "createdAt": "2023-05-13T15:06:52.094Z",
+        "banner": "https://cdn.example.test/banner/3",
+        "displayName": "displayName 4",
+        "handle": "user6.test",
+        "verification": {
+          "verifiedStatus": "valid",
+          "verifications": [
+            {
+              "createdAt": "2025-08-18T01:04:47.070Z",
+              "isValid": true,
+              "issuerDisplayName": "Bluesky",
+              "uri": "at://did:plc:user3/app.bsky.graph.verification/3lwn7dqowcg2n",
+              "issuer": "did:plc:user3",
+              "issuerHandle": "bsky.app"
+            }
+          ],
+          "trustedVerifierStatus": "none"
+        },
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          }
+        },
+        "did": "did:plc:user6",
+        "avatar": "https://cdn.example.test/avatar/4",
+        "labels": []
+      },
+      "likeCount": 137,
+      "quoteCount": 6,
+      "replyCount": 13,
+      "viewer": {
+        "threadMuted": false,
+        "embeddingDisabled": false,
+        "bookmarked": false
+      },
+      "labels": []
+    },
+    {
+      "indexedAt": "2026-12-14T20:49:13.645Z",
+      "cid": "bafyreihbvwhcr4swbtlcjpwbf4at57wr2wsyjhg3wipczpcgfkqxicnpmm",
+      "repostCount": 3,
+      "bookmarkCount": 1,
+      "record": {
+        "$type": "app.bsky.feed.post",
+        "createdAt": "2026-12-14T20:49:13.463Z",
+        "langs": [
+          "en"
+        ],
+        "text": "text 7"
+      },
+      "uri": "at://did:plc:user1/app.bsky.feed.post/3n4nsqe735s2w",
+      "author": {
+        "viewer": {
+          "mutedOnlyReposts": false,
+          "mutedOnlyQuoteposts": false,
+          "blockedBy": false,
+          "muted": false
+        },
+        "createdAt": "2023-07-27T20:32:35.087Z",
+        "banner": "https://cdn.example.test/banner/4",
+        "displayName": "displayName 5",
+        "handle": "user1.test",
+        "pronouns": "pronouns 2",
+        "associated": {
+          "activitySubscription": {
+            "allowSubscriptions": "followers"
+          },
+          "chat": {
+            "allowGroupInvites": "following",
+            "allowIncoming": "all"
+          }
+        },
+        "did": "did:plc:user1",
+        "avatar": "https://cdn.example.test/avatar/5",
+        "labels": []
+      },
+      "likeCount": 52,
+      "quoteCount": 0,
+      "replyCount": 3,
+      "viewer": {
+        "threadMuted": false,
+        "embeddingDisabled": false,
+        "bookmarked": false
+      },
+      "labels": []
+    }
+  ],
+  "hitsTotal": 10000
+}

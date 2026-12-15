@@ -393,6 +393,39 @@ function _assert_items(value::Union{Nothing,Vector{String}}, low::Int64, high::I
     return value;
 end
 
+# a date without a time, e.g. 2026-12-08 -
+const _DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$";
+
+"""
+    _assert_time(value::Union{Nothing,String}, field::String, name::String)
+
+Return `value` when it is a date, e.g. `"2026-12-08"`, or a time with `Z` or
+an offset, e.g. `"2026-12-08T14:00:00Z"`, and a real day of the calendar.
+
+### Throws
+- `ArgumentError`: when the value is neither, or names a day that does not exist, e.g. `"2026-13-40"`.
+"""
+function _assert_time(value::Union{Nothing,String}, field::String, name::String)::Union{Nothing,String}
+
+    if (isnothing(value) == true)
+        return value;
+    end
+
+    # a date: a time at midnight of that day must be valid -
+    valid = false;
+    if (occursin(_DATE_PATTERN, value) == true)
+        valid = (ismissing(_bluesky_time("$(value)T00:00:00Z")) == false);
+    else
+        valid = (ismissing(_bluesky_time(value)) == false);
+    end
+    if (valid == false)
+        throw(ArgumentError("$(name) got $(repr(value)) for $(field). Bluesky takes a date, such as " *
+            "\"2026-12-08\", or a time, such as \"2026-12-08T14:00:00Z\"."));
+    end
+
+    return value;
+end
+
 # === THE CHECKS ON ONE VALUE ABOVE HERE ===================================== #
 
 # === THE ADDRESS OF A REQUEST BELOW HERE ==================================== #

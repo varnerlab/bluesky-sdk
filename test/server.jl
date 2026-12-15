@@ -124,11 +124,11 @@ function xrpc_responder(; routes::Dict{String,Function} = Dict{String,Function}(
             return HTTP.Response(501, ["Content-Type" => "application/json"], body);
         end
 
-        # the second page answers the cursor of the first page -
+        # the second page answers the cursor of the first page; a request without a cursor gets the first page -
         name = "$(method).json";
         query = HTTP.queryparams(HTTP.URI(request.target));
         cursor = get(JSON.parse(String(read(first_page))), "cursor", nothing);
-        if (isnothing(cursor) == false && get(query, "cursor", "") == cursor)
+        if (isnothing(cursor) == false && haskey(query, "cursor") == true && query["cursor"] == cursor)
             name = "$(method).page2.json";
         end
 
