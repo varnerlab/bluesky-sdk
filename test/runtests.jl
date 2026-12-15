@@ -13,4 +13,6 @@ using Test
     include("recorder.jl")
     include("server.jl")
     include("client.jl")
+    include("fixtures.jl")
+    include("feed.jl")
 end

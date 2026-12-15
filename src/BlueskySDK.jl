@@ -3,12 +3,17 @@ module BlueskySDK
     # load external packages -
     import HTTP # make the HTTP calls, and encode text for a URL
     import JSON # parse the JSON text that Bluesky returns
-    import Dates: unix2datetime # print the expiry of a session as a time
+    import Dates: DateTime, unix2datetime # the time stamps of the records, and the expiry of a session
+    import Dates: Hour, Minute # the offset from UTC of a time stamp
+    import DataFrames: DataFrame, metadata, metadata! # tables for the answers
 
     # load my codes -
-    include("Types.jl")      # the hosts, the client, the session, the error, and the hierarchy
-    include("Factory.jl")    # the keyword constructor of the client, and the shared build helpers
-    include("Network.jl")    # the paced HTTP calls, with retries
+    include("Types.jl")      # the hosts, the client, the session, the error, the hierarchy, and the models
+    include("Utility.jl")    # the time parser, and the flattening of nested JSON
+    include("Factory.jl")    # the keyword constructor of the client, the shared build helpers, and url(...)
+    include("factory/Feed.jl")
+    include("Handler.jl")    # the functions that turn an answer into a table
+    include("Network.jl")    # the paced HTTP calls, with retries, and api(...)
 
     # ---------------------------------------------------------------------
     # what do we export?
@@ -16,6 +21,16 @@ module BlueskySDK
 
     # the client, the session, and the error -
     export BlueskyClient, BlueskySession, BlueskyError
+
+    # the verbs. build makes a model, url gives its address, api reads it -
+    export build, url, api
+
+    # the handlers, and the columns of their tables -
+    export process_posts_response_dataframe, process_feed_response_dataframe
+    export BLUESKY_POST_COLUMNS, BLUESKY_FEED_COLUMNS
+
+    # the models of the feed group -
+    export MyBlueskyFeedGetAuthorFeedEndpointModel
 
     # the hosts -
     export BLUESKY_PUBLIC_BASE_URL, BLUESKY_ACCOUNT_BASE_URL, BLUESKY_RELAY_BASE_URL

@@ -89,6 +89,326 @@ function _assert_interval(value::Float64, address::String, bluesky_address::Stri
     return nothing;
 end
 
+# === THE THREE FACTS OF EACH MODEL BELOW HERE =============================== #
+# Each model file in src/factory/ adds one method of each of these functions
+# for each of its models.
+
+"""
+    _method(model::Type{<:AbstractBlueskyEndpointModel}) -> String
+
+The name of the Bluesky method of a model, e.g. `"app.bsky.feed.getAuthorFeed"`.
+The address of a request is the host, `/xrpc/`, and this name.
+"""
+function _method end
+
+"""
+    _host_kind(model::Type{<:AbstractBlueskyEndpointModel}) -> Symbol
+
+The host that a model's request goes to: `:public` for the public AppView,
+`:account` for the account's host, where a request carries the token of the
+signed-in account, and `:relay` for the relay.
+"""
+function _host_kind end
+
+"""
+    _default_handler(model::Type{<:AbstractBlueskyEndpointModel}) -> Function
+
+The function that [`api`](@ref) uses to turn one page of a model's answer into
+a table, when the call names no `handler`.
+"""
+function _default_handler end
+
+# === THE THREE FACTS OF EACH MODEL ABOVE HERE =============================== #
+
+# === READING THE DATA OF A build(...) CALL BELOW HERE ======================= #
+"""
+    _assert_keys(data::NamedTuple, model::Type, name::String) -> NamedTuple
+
+Return `data` when every key of `data` is a field of `model`.
+
+A `NamedTuple` takes any key. Without this check a misspelled key, such as
+`limt` for `limit`, would be dropped, and the request would go out without the
+value that the caller asked for.
+
+### Throws
+- `ArgumentError`: when `data` holds a key that is not a field of `model`. The message lists the keys that `model` takes.
+"""
+function _assert_keys(data::NamedTuple, model::Type, name::String)::NamedTuple
+
+    known = fieldnames(model);
+    for key ∈ keys(data)
+
+        if (in(key, known) == true)
+            continue;
+        end
+
+        # say what the model does take, so the typo is easy to see -
+        takes = "It takes no keys.";
+        if (isempty(known) == false)
+            takes = "It takes: " * join(known, ", ") * ".";
+        end
+        throw(ArgumentError("$(name) does not have the key $(key). $(takes)"));
+    end
+
+    return data;
+end
+
+"""
+    _typed_value(value, kind::Type, key::Symbol, name::String)
+
+Return `value` as a `kind`, where `kind` is the type of the field that `value`
+is for: `String`, `Int64`, `Bool`, or `Vector{String}`.
+
+Any text is taken for a `String` field, any whole number for an `Int64` field,
+and a vector of texts for a `Vector{String}` field. A `Bool` is not taken for a
+number: `true` for a `limit` is a mistake, and Julia would otherwise read it as
+`1`. A single text is not taken for a list: Bluesky would read `"ab"` as one
+item, which is not what a caller who meant `["ab"]` or `["a", "b"]` asked for.
+
+### Throws
+- `ArgumentError`: when `value` is not of the kind that the field takes. The message names the key, the value, and the kind.
+"""
+function _typed_value(value, kind::Type, key::Symbol, name::String)
+
+    if (kind === String && isa(value, AbstractString) == true)
+        return String(value);
+    end
+
+    if (kind === Bool && isa(value, Bool) == true)
+        return value;
+    end
+
+    if (kind === Int64 && isa(value, Integer) == true && isa(value, Bool) == false)
+        return Int64(value);
+    end
+
+    if (kind === Vector{String} && isa(value, AbstractVector) == true)
+        texts = String[];
+        all_text = true;
+        for item ∈ value
+            if (isa(item, AbstractString) == true)
+                push!(texts, String(item));
+            else
+                all_text = false;
+            end
+        end
+        if (all_text == true)
+            return texts;
+        end
+    end
+
+    # the plain word for each kind, for the message -
+    word = "text, a String";
+    if (kind === Bool)
+        word = "true or false";
+    elseif (kind === Int64)
+        word = "a whole number, an Int64";
+    elseif (kind === Vector{String})
+        word = "a list of texts, a Vector{String}, e.g. [\"a\", \"b\"]";
+    end
+
+    throw(ArgumentError("$(name) got $(key) = $(repr(value)), of type $(typeof(value)). " *
+        "The $(key) key takes $(word)."));
+end
+
+"""
+    _required_value(data::NamedTuple, key::Symbol, kind::Type, name::String)
+
+Return the value that `data` holds under the required key `key`, as a `kind`.
+
+### Throws
+- `ArgumentError`: when `data` does not have `key`, when the value is `nothing`, or when the value is not of the kind that the field takes.
+"""
+function _required_value(data::NamedTuple, key::Symbol, kind::Type, name::String)
+
+    if (haskey(data, key) == false || isnothing(data[key]) == true)
+        throw(ArgumentError("$(name) needs the $(key) key: it is required, and the data does " *
+            "not have it. Add $(key) = ... to the NamedTuple that you pass to build(...)."));
+    end
+
+    return _typed_value(data[key], kind, key, name);
+end
+
+"""
+    _optional_value(data::NamedTuple, key::Symbol, kind::Type, name::String)
+
+Return the value that `data` holds under the optional key `key`, as a `kind`, or
+`nothing` when `data` does not have the key. A key whose value is `nothing`
+reads the same as a key that was left out.
+
+### Throws
+- `ArgumentError`: when the value is not of the kind that the field takes.
+"""
+function _optional_value(data::NamedTuple, key::Symbol, kind::Type, name::String)
+
+    if (haskey(data, key) == false || isnothing(data[key]) == true)
+        return nothing;
+    end
+
+    return _typed_value(data[key], kind, key, name);
+end
+
+# === READING THE DATA OF A build(...) CALL ABOVE HERE ======================= #
+
+# === THE CHECKS ON ONE VALUE BELOW HERE ===================================== #
+# Each check takes the value, the name of its field, and the name of its model,
+# and throws an ArgumentError that names all three. A check on an optional
+# field returns at once when the value is nothing, because a field that was
+# left out has nothing to check.
+
+"""
+    _assert_built(model, name::String)
+
+Return `model` when every field of `model` was set, which is what the `build`
+method of its type does.
+
+A model made with the empty constructor, e.g. `MyBlueskyFeedGetAuthorFeedEndpointModel()`,
+has fields that were never set. Julia can tell this for a field that holds
+text, and those are the fields this function checks.
+
+### Throws
+- `ArgumentError`: when a field of `model` was never set.
+"""
+function _assert_built(model, name::String)
+
+    for field ∈ fieldnames(typeof(model))
+        if (isdefined(model, field) == false)
+            throw(ArgumentError("this $(name) was never built: its $(field) field is not set. " *
+                "Make the model with build($(name), data), not with $(name)()."));
+        end
+    end
+
+    return model;
+end
+
+"""
+    _assert_text(value::Union{Nothing,String}, field::String, name::String)
+
+Return `value` when it holds text that is not blank.
+
+### Throws
+- `ArgumentError`: when `value` is empty, or holds only spaces.
+"""
+function _assert_text(value::Union{Nothing,String}, field::String, name::String)
+
+    if (isnothing(value) == true)
+        return value;
+    end
+
+    if (isempty(strip(value)) == true)
+        throw(ArgumentError("$(name) got a blank $(field). Give $(field) some text."));
+    end
+
+    return value;
+end
+
+"""
+    _assert_one_of(value::Union{Nothing,String}, allowed::Vector{String}, field::String, name::String)
+
+Return `value` when it is one of `allowed`. Bluesky reads a value outside its
+list as the default for some fields, so we catch the typo here, where we can
+name the field and list what the field takes.
+
+### Throws
+- `ArgumentError`: when `value` is not in `allowed`.
+"""
+function _assert_one_of(value::Union{Nothing,String}, allowed::Vector{String}, field::String,
+    name::String)
+
+    if (isnothing(value) == true)
+        return value;
+    end
+
+    if (in(value, allowed) == false)
+
+        # write each allowed value the way it is typed in Julia -
+        listed = Array{String,1}();
+        for item ∈ allowed
+            push!(listed, repr(item));
+        end
+        throw(ArgumentError("$(name) got $(field) = $(repr(value)), which is not one of " *
+            join(listed, ", ") * "."));
+    end
+
+    return value;
+end
+
+"""
+    _assert_between(value::Union{Nothing,Int64}, low::Int64, high::Int64, field::String, name::String)
+
+Return `value` when it lies between `low` and `high`, both included.
+
+### Throws
+- `ArgumentError`: when `value` is less than `low` or greater than `high`.
+"""
+function _assert_between(value::Union{Nothing,Int64}, low::Int64, high::Int64, field::String,
+    name::String)
+
+    if (isnothing(value) == true)
+        return value;
+    end
+
+    if (value < low || value > high)
+        throw(ArgumentError("$(name) got $(field) = $(value). Bluesky takes a $(field) " *
+            "between $(low) and $(high)."));
+    end
+
+    return value;
+end
+
+# === THE CHECKS ON ONE VALUE ABOVE HERE ===================================== #
+
+# === THE ADDRESS OF A REQUEST BELOW HERE ==================================== #
+"""
+    _query_string(pairs::Vector{<:Pair}) -> String
+
+The query string of a request, from the parameter names and values in
+`pairs`, in order. A value of `nothing` is left out. A list repeats its key
+for each item, e.g. `uris=a&uris=b`, which is how Bluesky reads a list.
+`true` and `false` are written in lowercase. Every value is percent-encoded,
+so a quote, a colon, a space, or a letter outside ASCII reaches Bluesky as
+typed.
+"""
+function _query_string(pairs::Vector{<:Pair})::String
+
+    parts = String[];
+    for (key, value) ∈ pairs
+        if (isnothing(value) == true)
+            continue;
+        end
+        if (isa(value, AbstractVector) == true)
+            for item ∈ value
+                push!(parts, "$(key)=$(HTTP.escapeuri(string(item)))");
+            end
+        else
+            push!(parts, "$(key)=$(HTTP.escapeuri(string(value)))");
+        end
+    end
+
+    return join(parts, "&");
+end
+
+"""
+    _base_url(client::BlueskyClient, kind::Symbol) -> String
+
+The host of a kind of request: the public AppView for `:public`, the account's
+host for `:account`, and the relay for `:relay`.
+"""
+function _base_url(client::BlueskyClient, kind::Symbol)::String
+
+    if (kind == :public)
+        return client.public_base_url;
+    elseif (kind == :account)
+        return client.account_base_url;
+    elseif (kind == :relay)
+        return client.relay_base_url;
+    end
+
+    throw(ArgumentError("there is no host of the kind $(kind)"));
+end
+
+# === THE ADDRESS OF A REQUEST ABOVE HERE ==================================== #
+
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
 
 # --- PUBLIC METHODS BELOW HERE -------------------------------------------------------------------------------- #
@@ -183,6 +503,61 @@ function BlueskyClient(; public_base_url::String = BLUESKY_PUBLIC_BASE_URL,
         String(rstrip(jetstream_url, '/')), handle, app_password, nothing, 0, user_agent,
         ceil(timeout_seconds), public_interval_seconds, account_interval_seconds,
         relay_interval_seconds, copy(retry_wait_seconds));
+end
+
+"""
+    url(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
+        host::Union{Nothing,String} = nothing) -> String
+
+Return the address of the request that `model` describes, without sending the
+request. Every Bluesky read method has an address of one form: the host, then
+`/xrpc/`, then the name of the method, then the query string of the model's
+fields in their order. A field that is `nothing` is left out.
+
+### Arguments
+- `client::BlueskyClient`: the client, which holds the hosts.
+- `model::AbstractBlueskyEndpointModel`: a model made with [`build`](@ref).
+- `host::Union{Nothing,String}`: a host to send the request to, in place of the host of the model's method, e.g. the PDS of an account from [`resolve_pds`](@ref). The default, `nothing`, uses the client's host for the method.
+
+### Returns
+- `String`: the address, e.g. `"https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=bsky.app&limit=25"`.
+
+### Throws
+- `ArgumentError`: when `model` was made with its empty constructor and never built.
+
+### Example
+```julia
+client = BlueskyClient();
+model = build(MyBlueskyFeedGetAuthorFeedEndpointModel, (actor = "bsky.app", limit = 25));
+address = url(client, model);
+```
+"""
+function url(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
+    host::Union{Nothing,String} = nothing)::String
+
+    # a model that was never built has no address -
+    kind = typeof(model);
+    _assert_built(model, string(nameof(kind)));
+
+    # the host: the host of the method, unless the caller names another -
+    base_url = _base_url(client, _host_kind(kind));
+    if (isnothing(host) == false)
+        base_url = String(rstrip(host, '/'));
+    end
+
+    # the parameters, in the order of the fields -
+    pairs = Pair{String,Any}[];
+    for field ∈ fieldnames(kind)
+        push!(pairs, String(field) => getfield(model, field));
+    end
+
+    address = "$(base_url)/xrpc/$(_method(kind))";
+    query = _query_string(pairs);
+    if (isempty(query) == false)
+        address = "$(address)?$(query)";
+    end
+
+    return address;
 end
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

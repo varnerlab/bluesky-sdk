@@ -368,3 +368,120 @@ function _http_post(client::BlueskyClient, request_url::String, body::String;
 end
 
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
+
+# --- PUBLIC METHODS BELOW HERE -------------------------------------------------------------------------------- #
+"""
+    api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
+        handler::Function = _default_handler(typeof(model)), max_pages::Union{Nothing,Int64} = 1,
+        host::Union{Nothing,String} = nothing) -> DataFrame
+
+Send the request that `model` describes, and return the answer as a table.
+The `api` method reads one page by default. A method whose answer comes in
+pages has a `cursor` field; with `max_pages` above `1`, or `nothing` for every
+page, the method follows the cursor and joins the pages into one table.
+
+### Arguments
+- `client::BlueskyClient`: the client.
+- `model::AbstractBlueskyEndpointModel`: a model made with [`build`](@ref).
+- `handler::Function`: the function that turns one page into a table, called as `handler(typeof(model), body::String)`. The default is the handler of the model's method.
+- `max_pages::Union{Nothing,Int64}`: the most pages to read, at least `1`; `nothing` reads every page.
+- `host::Union{Nothing,String}`: a host to send the request to, in place of the host of the model's method.
+
+### Returns
+- `DataFrame`: the table. Its metadata holds `"next_cursor"`, the cursor of the page after the last page read, or `nothing` when there is no further page; pass it as the `cursor` of a new model to read on. The metadata also holds each top-level text, number, or `true`/`false` of the first page under its own name, e.g. `"hitsTotal"` of `app.bsky.feed.searchPosts`.
+
+### Throws
+- `ArgumentError`: when `max_pages` is below `1`, or when `model` was never built.
+- `BlueskyError`: when a request fails.
+- `ErrorException`: when Bluesky returns a cursor that an earlier page returned, because following that cursor would repeat the same pages without end.
+
+### Example
+```julia
+client = BlueskyClient();
+model = build(MyBlueskyFeedGetAuthorFeedEndpointModel, (actor = "bsky.app", limit = 100));
+posts = api(client, model; max_pages = 3);
+next_cursor = metadata(posts, "next_cursor");
+```
+"""
+function api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
+    handler::Function = _default_handler(typeof(model)), max_pages::Union{Nothing,Int64} = 1,
+    host::Union{Nothing,String} = nothing)::DataFrame
+
+    kind = typeof(model);
+    name = string(nameof(kind));
+    if (isnothing(max_pages) == false && max_pages < 1)
+        throw(ArgumentError("$(name): max_pages must be at least 1, or nothing for every page, got $(max_pages)"));
+    end
+
+    # the address of the first page; url(...) refuses a model that was never built -
+    request_url = url(client, model; host = host);
+
+    # every cursor followed so far, to catch a cursor that comes back -
+    paginated = hasfield(kind, :cursor);
+    seen_cursors = Set{String}();
+    if (paginated == true && isnothing(model.cursor) == false)
+        push!(seen_cursors, model.cursor);
+    end
+
+    # get a page, turn it into a table, and follow the cursor -
+    pages = DataFrame[];
+    first_page_values = Pair{String,Any}[];
+    next_cursor = nothing;
+    while (true)
+        body = String(_http_get(client, request_url));
+        push!(pages, handler(kind, body));
+        parsed = JSON.parse(body);
+
+        # the top-level values of the first page, e.g. hitsTotal -
+        if (length(pages) == 1 && isa(parsed, AbstractDict) == true)
+            for key ∈ sort(collect(keys(parsed)))
+                value = parsed[key];
+                if (key != "cursor" && isa(value, Union{AbstractString,Number,Bool}) == true)
+                    push!(first_page_values, key => value);
+                end
+            end
+        end
+
+        # the cursor of the next page; no cursor means this was the last page -
+        token = nothing;
+        if (paginated == true && isa(parsed, AbstractDict) == true)
+            candidate = get(parsed, "cursor", nothing);
+            if (isa(candidate, AbstractString) == true && isempty(candidate) == false)
+                token = String(candidate);
+            end
+        end
+        if (isnothing(token) == true)
+            next_cursor = nothing;
+            break;
+        end
+
+        # a cursor that comes back would repeat the same pages without end -
+        if (in(token, seen_cursors) == true)
+            throw(ErrorException("$(name): Bluesky returned the cursor \"$(token)\" twice. The " *
+                "pages stopped, because following that cursor again would repeat the same pages."));
+        end
+        push!(seen_cursors, token);
+
+        # the page cap: hand back the cursor of the next page -
+        if (isnothing(max_pages) == false && length(pages) >= max_pages)
+            next_cursor = token;
+            break;
+        end
+
+        # the address of the next page -
+        next_model = deepcopy(model);
+        next_model.cursor = token;
+        request_url = url(client, next_model; host = host);
+    end
+
+    # join the pages, and keep the cursor and the top-level values -
+    table = vcat(pages...);
+    metadata!(table, "next_cursor", next_cursor; style = :note);
+    for (key, value) ∈ first_page_values
+        metadata!(table, key, value; style = :note);
+    end
+
+    return table;
+end
+
+# --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

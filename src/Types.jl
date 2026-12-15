@@ -378,3 +378,6 @@ end
 # === THE SESSION, THE CLIENT, AND THE ERROR ABOVE HERE ====================== #
 
 # --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #
+
+# the endpoint models, one file for each group -
+include("types/Feed.jl");
