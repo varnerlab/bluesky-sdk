@@ -1,3 +1,4 @@
 data/
 *.part
 .DS_Store
+config/credentials.toml
