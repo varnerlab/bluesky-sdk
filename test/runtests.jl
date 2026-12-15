@@ -11,5 +11,6 @@ using Test
 
 @testset "BlueskySDK" begin
     include("recorder.jl")
+    include("server.jl")
     include("client.jl")
 end

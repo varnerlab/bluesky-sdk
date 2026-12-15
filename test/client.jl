@@ -28,3 +28,198 @@ using BlueskySDK
     @test AbstractBlueskyFeedEndpointModel <: AbstractBlueskyEndpointModel
     @test AbstractBlueskySyncEndpointModel <: AbstractBlueskyEndpointModel
 end
+
+# a server that counts its requests and answers each with `answer(count, request)` -
+mutable struct Counter
+    count::Int
+end
+
+function counting_server(answer::Function)::Tuple{HTTP.Server,String,Counter}
+    counter = Counter(0);
+    respond = function (request::HTTP.Request)
+        counter.count += 1;
+        return answer(counter.count, request);
+    end
+    server, base_url = start_server(respond);
+    return (server, base_url, counter);
+end
+
+@testset "a 200 returns the body" begin
+    agent = Ref("");
+    server, base_url, counter = counting_server(function (n, request)
+        agent[] = HTTP.header(request, "User-Agent");
+        return HTTP.Response(200, "hello");
+    end);
+    try
+        body = BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m");
+        @test body == Vector{UInt8}("hello")
+        @test agent[] == "BlueskySDK.jl"
+    finally
+        close(server);
+    end
+end
+
+@testset "a 429 waits for ratelimit-reset" begin
+    server, base_url, counter = counting_server(function (n, request)
+        if (n == 1)
+            return HTTP.Response(429, ["ratelimit-reset" => string(ceil(Int, time()) + 2)], "slow down");
+        end
+        return HTTP.Response(200, "hello");
+    end);
+    try
+        started = time();
+        body = quietly(() -> BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m"));
+        @test body == Vector{UInt8}("hello")
+        @test time() - started >= 1.0
+        @test counter.count == 2
+    finally
+        close(server);
+    end
+end
+
+@testset "a far ratelimit-reset is raised" begin
+    server, base_url, counter = counting_server(function (n, request)
+        return HTTP.Response(429, ["ratelimit-reset" => string(ceil(Int, time()) + 3600)], "slow down");
+    end);
+    try
+        started = time();
+        failure = try
+            BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m");
+            nothing
+        catch exception
+            exception
+        end
+        @test failure isa BlueskyError
+        @test failure.status == 429
+        @test counter.count == 1
+        @test time() - started < 1.0
+    finally
+        close(server);
+    end
+end
+
+@testset "a 500 is retried, then raised" begin
+    server, base_url, counter = counting_server((n, request) -> HTTP.Response(503, "busy"));
+    try
+        failure = try
+            quietly(() -> BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m"));
+            nothing
+        catch exception
+            exception
+        end
+        @test failure isa BlueskyError
+        @test failure.status == 503
+        @test counter.count == 4
+    finally
+        close(server);
+    end
+end
+
+@testset "a 400 is raised at once, with Bluesky's error name" begin
+    message = "Params must have the property \"actor\"";
+    server, base_url, counter = counting_server(function (n, request)
+        return HTTP.Response(400, ["Content-Type" => "application/json"],
+            JSON.json(Dict("error" => "InvalidRequest", "message" => message)));
+    end);
+    try
+        failure = try
+            BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m");
+            nothing
+        catch exception
+            exception
+        end
+        @test failure isa BlueskyError
+        @test failure.status == 400
+        @test failure.error == "InvalidRequest"
+        @test failure.message == message
+        @test counter.count == 1
+    finally
+        close(server);
+    end
+end
+
+@testset "a transport failure has no status" begin
+    base_url = "http://127.0.0.1:$(free_port())";
+    failure = try
+        quietly(() -> BlueskySDK._http_get(test_client(base_url), "$(base_url)/xrpc/m"));
+        nothing
+    catch exception
+        exception
+    end
+    @test failure isa BlueskyError
+    @test failure.status === nothing
+end
+
+@testset "requests to one host are paced" begin
+    server, base_url, counter = counting_server((n, request) -> HTTP.Response(200, "ok"));
+    try
+        client = BlueskyClient(account_base_url = base_url, account_interval_seconds = 0.3);
+        started = time();
+        for _ ∈ 1:3
+            BlueskySDK._http_get(client, "$(base_url)/xrpc/m");
+        end
+        @test time() - started >= 0.6
+        second_client = BlueskyClient(account_base_url = base_url, account_interval_seconds = 0.3);
+        started = time();
+        BlueskySDK._http_get(second_client, "$(base_url)/xrpc/m");
+        @test time() - started >= 0.25
+    finally
+        close(server);
+    end
+end
+
+@testset "two hosts have two clocks" begin
+    account_server, account_url, account_counter = counting_server((n, request) -> HTTP.Response(200, "ok"));
+    public_server, public_url, public_counter = counting_server((n, request) -> HTTP.Response(200, "ok"));
+    try
+        client = BlueskyClient(account_base_url = account_url, public_base_url = public_url,
+            account_interval_seconds = 0.3, public_interval_seconds = 0.0);
+        BlueskySDK._http_get(client, "$(account_url)/xrpc/m");
+        started = time();
+        for _ ∈ 1:3
+            BlueskySDK._http_get(client, "$(public_url)/xrpc/m");
+        end
+        @test time() - started < 0.3
+    finally
+        close(account_server);
+        close(public_server);
+    end
+end
+
+@testset "a redirect to another host drops the token" begin
+    seen = Ref("unset");
+    target_server, target_url, target_counter = counting_server(function (n, request)
+        seen[] = HTTP.header(request, "Authorization");
+        return HTTP.Response(200, "moved here");
+    end);
+    origin_server, origin_url, origin_counter = counting_server(function (n, request)
+        return HTTP.Response(302, ["Location" => "$(target_url)/xrpc/m"], "");
+    end);
+    try
+        client = test_client(origin_url);
+        body = BlueskySDK._http_get(client, "$(origin_url)/xrpc/m"; headers = ["Authorization" => "Bearer eyJsecret"]);
+        @test body == Vector{UInt8}("moved here")
+        @test seen[] == ""
+    finally
+        close(origin_server);
+        close(target_server);
+    end
+end
+
+@testset "a POST sends its body as JSON" begin
+    received = Ref("");
+    kind = Ref("");
+    server, base_url, counter = counting_server(function (n, request)
+        received[] = String(copy(request.body));
+        kind[] = HTTP.header(request, "Content-Type");
+        return HTTP.Response(200, "{}");
+    end);
+    try
+        body = BlueskySDK._http_post(test_client(base_url), "$(base_url)/xrpc/m", "{\"a\":1}");
+        @test body == Vector{UInt8}("{}")
+        @test received[] == "{\"a\":1}"
+        @test kind[] == "application/json"
+    finally
+        close(server);
+    end
+end
