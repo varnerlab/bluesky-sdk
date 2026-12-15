@@ -60,7 +60,8 @@ end
     private_values(value, key::String = "") -> Vector{String}
 
 Every private value found in a parsed JSON value: a DID that is not a
-placeholder, also inside a value that is base64 of other data; a handle that is not
+placeholder, also inside a value that is base64 of other data, and also with
+each colon written `%3A`, as in a link; a handle that is not
 a placeholder, also as the account of an at:// address; an email address
 other than `account@example.test`; a token, a JSON web token of three parts;
 and a value of a key of `ACCOUNT_KEYS` other than its placeholder.
@@ -69,7 +70,9 @@ function private_values(value, key::String = "")::Vector{String}
 
     found = String[];
     if (isa(value, AbstractString) == true)
-        for match ∈ eachmatch(ANY_DID, value)
+
+        # a link writes each colon of a DID as %3A -
+        for match ∈ eachmatch(ANY_DID, replace(String(value), r"%3[Aa]" => ":"))
             if (occursin(PLACEHOLDER_DID, match.match) == false)
                 push!(found, "DID $(match.match)");
             end
@@ -141,6 +144,13 @@ end
     @test "DID did_plc_z72i7hdynmk6r22z27h6tvur" in found
     @test "DID did:plc:ewvi7nxzyoun6zhxrhs64oiz" in found
     @test length(found) == 8
+end
+
+@testset "the privacy check finds a DID inside a link" begin
+    raw = JSON.parse("""{"thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafk/thumbnail.jpg",
+        "link": "https://example.test/?u=did%3Aplc%3Auser1", "odd": "100% sure"}""");
+    found = private_values(raw);
+    @test found == ["DID did:plc:z72i7hdynmk6r22z27h6tvur"]
 end
 
 @testset "no fixture holds private data" begin

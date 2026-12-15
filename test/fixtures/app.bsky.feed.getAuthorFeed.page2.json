@@ -196,7 +196,7 @@
             "presentation": "default",
             "playlist": "https://cdn.example.test/playlist/1",
             "cid": "bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m",
-            "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/thumbnail.jpg",
+            "thumbnail": "https://cdn.example.test/thumbnail/1",
             "alt": "alt 1",
             "aspectRatio": {
               "height": 1620,
@@ -308,7 +308,7 @@
             "presentation": "default",
             "playlist": "https://cdn.example.test/playlist/1",
             "cid": "bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m",
-            "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/thumbnail.jpg",
+            "thumbnail": "https://cdn.example.test/thumbnail/1",
             "alt": "alt 1",
             "aspectRatio": {
               "height": 1620,
@@ -636,7 +636,7 @@
             "presentation": "default",
             "playlist": "https://cdn.example.test/playlist/1",
             "cid": "bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m",
-            "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/thumbnail.jpg",
+            "thumbnail": "https://cdn.example.test/thumbnail/1",
             "alt": "alt 1",
             "aspectRatio": {
               "height": 1620,
@@ -751,7 +751,7 @@
           "presentation": "default",
           "playlist": "https://cdn.example.test/playlist/1",
           "cid": "bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m",
-          "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreihebihyhaivkhrvdkqrkpdvqsbjw5z5slso4mgrmxbihgnzby463m/thumbnail.jpg",
+          "thumbnail": "https://cdn.example.test/thumbnail/1",
           "alt": "alt 1",
           "aspectRatio": {
             "height": 1620,

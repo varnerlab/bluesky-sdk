@@ -10,13 +10,13 @@
 _method(::Type{MyBlueskyNotificationGetPreferencesEndpointModel})::String = "app.bsky.notification.getPreferences";
 _host_kind(::Type{MyBlueskyNotificationGetPreferencesEndpointModel})::Symbol = :account;
 _default_handler(::Type{MyBlueskyNotificationGetPreferencesEndpointModel})::Function = process_object_response_dataframe;
-_columns(::Type{MyBlueskyNotificationGetPreferencesEndpointModel})::Vector{String} = ["preferences"];
+_columns(::Type{MyBlueskyNotificationGetPreferencesEndpointModel})::Vector{String} = ["preferences_chat", "preferences_follow", "preferences_like", "preferences_likeViaRepost", "preferences_mention", "preferences_quote", "preferences_reply", "preferences_repost", "preferences_repostViaRepost", "preferences_starterpackJoined", "preferences_subscribedPost", "preferences_unverified", "preferences_verified"];
 
 """
     build(model::Type{MyBlueskyNotificationGetPreferencesEndpointModel}, data::NamedTuple) -> MyBlueskyNotificationGetPreferencesEndpointModel
 
 Build the endpoint model for `app.bsky.notification.getPreferences` from `data`, and check every value.
-This endpoint returns the notification settings of the signed-in account, as one row with the column `preferences`, the settings of each kind of notification.
+This endpoint returns the notification settings of the signed-in account, as one row with a column for each kind of notification, e.g. `preferences_like`, which holds the settings of that kind.
 
 ### Arguments
 - `model::Type{MyBlueskyNotificationGetPreferencesEndpointModel}`: the type of the model to build.

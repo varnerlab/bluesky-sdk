@@ -19,16 +19,17 @@ const _RELAY_FLOOR_SECONDS = 0.2;
 """
     _host_key(address::String) -> String
 
-Return the host and port of an address, in lowercase, e.g.
-`"bsky.social:443"` for `"https://bsky.social/"`. An address without a port
-gets the port of its scheme, so `"https://bsky.social"` and
-`"https://bsky.social:443"` name one host.
+Return the scheme, the host, and the port of an address, in lowercase, e.g.
+`"https://bsky.social:443"` for `"https://bsky.social/"`. An address without a
+port gets the port of its scheme, so `"https://bsky.social"` and
+`"https://bsky.social:443"` name one host. The scheme is part of the key, so
+`"http://bsky.social:443"` names another host, to which no token is sent.
 
 ### Arguments
 - `address::String`: an address with a scheme, e.g. `"https://bsky.social"`.
 
 ### Returns
-- `String`: the host and port, joined by a colon.
+- `String`: the scheme, `://`, the host, a colon, and the port.
 """
 function _host_key(address::String)::String
 
@@ -37,9 +38,9 @@ function _host_key(address::String)::String
     host = rstrip(lowercase(uri.host), '.');
 
     # an address without a port uses the port of its scheme -
+    scheme = lowercase(uri.scheme);
     port = uri.port;
     if (isempty(port) == true)
-        scheme = lowercase(uri.scheme);
         if (scheme == "https" || scheme == "wss")
             port = "443";
         elseif (scheme == "http" || scheme == "ws")
@@ -47,7 +48,7 @@ function _host_key(address::String)::String
         end
     end
 
-    return "$(host):$(port)";
+    return "$(scheme)://$(host):$(port)";
 end
 
 """

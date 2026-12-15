@@ -567,11 +567,38 @@ function _member_row(item, key::String, columns::Vector{String})::Dict{String,An
 end
 
 """
+    _reply_parent_uri(node) -> Union{Missing,String}
+
+The at:// address of the post that the post of a thread item answers, from
+the `reply.parent.uri` of the post's record, or `missing` when the item has no
+post or the record answers no post.
+"""
+function _reply_parent_uri(node)::Union{Missing,String}
+
+    value = node;
+    for key ∈ ["post", "record", "reply", "parent", "uri"]
+        if (isa(value, AbstractDict) == false)
+            return missing;
+        end
+        value = _value(value, key);
+    end
+    if (isa(value, AbstractString) == false)
+        return missing;
+    end
+
+    return String(value);
+end
+
+"""
     _thread_v2_rows(items::AbstractVector) -> Vector{Dict{String,Any}}
 
-The rows of a thread of `app.bsky.unspecced.getPostThreadV2`, a list of items
-in the order the Bluesky app shows them, each with its `depth`. The post that
-an item answers is the nearest item above it whose depth is one lower.
+The rows of a thread of `app.bsky.unspecced.getPostThreadV2` or
+`getPostThreadOtherV2`, a list of items in the order the Bluesky app shows
+them, each with its `depth`. The post that an item answers is the post that
+its record names in `reply.parent`; for an item without that reference, such
+as a blocked post, it is the nearest item above it whose depth is one lower.
+The record matters for `getPostThreadOtherV2`, which leaves out the post that
+its replies answer.
 """
 function _thread_v2_rows(items::AbstractVector)::Vector{Dict{String,Any}}
 
@@ -582,10 +609,15 @@ function _thread_v2_rows(items::AbstractVector)::Vector{Dict{String,Any}}
             continue;
         end
 
-        # the item, at its depth, below the nearest item one level up -
+        # the item, at its depth, below the post its record answers, or the nearest item one level up -
         depth = Int64(_value(item, "depth"));
         uri = _value(item, "uri");
-        row = _thread_row(_value(item, "value"), depth, get(latest_at_depth, depth - 1, missing));
+        node = _value(item, "value");
+        parent_uri = _reply_parent_uri(node);
+        if (ismissing(parent_uri) == true)
+            parent_uri = get(latest_at_depth, depth - 1, missing);
+        end
+        row = _thread_row(node, depth, parent_uri);
 
         # an item that is not a post keeps its address in the item, not in its value -
         if (ismissing(row["uri"]) == true)

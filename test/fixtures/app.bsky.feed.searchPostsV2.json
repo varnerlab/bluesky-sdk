@@ -84,7 +84,7 @@
         "$type": "app.bsky.embed.video#view",
         "playlist": "https://cdn.example.test/playlist/1",
         "cid": "bafkreibfftnfpwaachnmorumilufgvmwcc6a5f3zmcyy2nsjmpasphxq6y",
-        "thumbnail": "https://video.bsky.app/watch/did%3Aplc%3Az72i7hdynmk6r22z27h6tvur/bafkreibfftnfpwaachnmorumilufgvmwcc6a5f3zmcyy2nsjmpasphxq6y/thumbnail.jpg",
+        "thumbnail": "https://cdn.example.test/thumbnail/1",
         "aspectRatio": {
           "height": 1440,
           "width": 2560

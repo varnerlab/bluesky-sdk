@@ -179,3 +179,24 @@ end
         @test names(table) == columns
     end
 end
+
+@testset "a reply keeps the post it answers when the thread leaves that post out" begin
+    thread = JSON.parse(String(fixture("app.bsky.unspecced.getPostThreadV2.json")));
+    anchor_uri = "";
+    for item ∈ thread["thread"]
+        if (item["depth"] == 0)
+            anchor_uri = item["uri"];
+        end
+    end
+    replies = Any[];
+    for item ∈ thread["thread"]
+        if (item["depth"] >= 1)
+            push!(replies, item);
+        end
+    end
+    thread["thread"] = replies;
+    table = process_thread_response_dataframe(MyBlueskyUnspeccedGetPostThreadOtherV2EndpointModel, JSON.json(thread));
+    @test nrow(table) == 1
+    @test isempty(anchor_uri) == false
+    @test isequal(table.parent_uri[1], anchor_uri)
+end

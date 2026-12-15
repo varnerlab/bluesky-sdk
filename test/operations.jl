@@ -375,3 +375,32 @@ end
         @test haskey(documented, Docs.Binding(BlueskySDK, name))
     end
 end
+
+@testset "a nested object of a one-row answer becomes columns" begin
+    notification_kinds = ["chat", "follow", "like", "likeViaRepost", "mention", "quote", "reply", "repost",
+        "repostViaRepost", "starterpackJoined", "subscribedPost", "unverified", "verified"];
+    cases = [
+        (MyBlueskyServerDescribeServerEndpointModel, "com.atproto.server.describeServer.json",
+            ["inviteCodeRequired", "phoneVerificationRequired", "blobUploadLimit", "availableUserDomains",
+                "links_privacyPolicy", "links_termsOfService", "contact_email", "did"]),
+        (MyBlueskyNotificationGetPreferencesEndpointModel, "app.bsky.notification.getPreferences.json",
+            "preferences_" .* notification_kinds),
+        (MyBlueskyEmbedGetEmbedExternalViewEndpointModel, "app.bsky.embed.getEmbedExternalView.json",
+            ["view_external", "view_data", "data", "associatedRefs", "associatedRecords",
+                "unverifiedAssociatedRefs", "unverifiedAssociatedRecords"]),
+    ];
+    for (model, file, columns) ∈ cases
+        table = BlueskySDK._default_handler(model)(model, String(fixture(file)));
+        @test names(table) == columns
+    end
+    server_table = process_object_response_dataframe(MyBlueskyServerDescribeServerEndpointModel,
+        String(fixture("com.atproto.server.describeServer.json")));
+    @test server_table.links_privacyPolicy[1] == "https://bsky.social/about/support/privacy-policy"
+    @test ismissing(server_table.contact_email[1])
+end
+
+@testset "the DataFrames compat starts at 1.4, the first release with table metadata" begin
+    project = BlueskySDK.TOML.parsefile(joinpath(dirname(@__DIR__), "Project.toml"));
+    lowest = VersionNumber(strip(first(split(project["compat"]["DataFrames"], ","))));
+    @test lowest >= v"1.4"
+end

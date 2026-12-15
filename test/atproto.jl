@@ -213,3 +213,61 @@ end
         close(server);
     end
 end
+
+@testset "a download never replaces a directory, and leaves no other file" begin
+    bytes = UInt8[0x01, 0x02];
+    authorizations = String[];
+    routes = fake_session_routes();
+    routes["com.atproto.sync.getRepo"] = binary_route(bytes, authorizations);
+    server, base_url = start_server(xrpc_responder(routes = routes));
+    directory = mktempdir();
+    try
+        client = signed_in_atproto_client(base_url);
+        model = build(MyBlueskySyncGetRepoEndpointModel, (did = A_DID,));
+
+        # a directory where the file would go is kept, with what it holds -
+        taken = joinpath(directory, "com.atproto.sync.getRepo_did_plc_user1.car");
+        mkdir(taken);
+        write(joinpath(taken, "keep.txt"), "keep");
+        failure = thrown(() -> download(client, model, directory));
+        @test failure isa ArgumentError
+        @test failure isa ArgumentError && occursin(taken, failure.msg)
+        @test read(joinpath(taken, "keep.txt"), String) == "keep"
+        @test readdir(directory) == [basename(taken)]
+
+        # a download saves one file, and an old file of the same name is replaced -
+        rm(taken; recursive = true);
+        write(taken, "old");
+        path = download(client, model, directory);
+        @test read(path) == bytes
+        @test readdir(directory) == [basename(taken)]
+    finally
+        close(server);
+    end
+end
+
+@testset "two different records never share a file name" begin
+    names = String[];
+    for rkey ∈ ["a:b", "a_b", "Ab", "ab", "a~b"]
+        model = build(MyBlueskySyncGetRecordEndpointModel, (did = A_DID, collection = "app.bsky.feed.post", rkey = rkey));
+        push!(names, BlueskySDK._file_name(model));
+    end
+    @test length(unique(lowercase.(names))) == 5
+    @test names[4] == "com.atproto.sync.getRecord_did_plc_user1_app.bsky.feed.post_ab.car"
+    for name ∈ names
+        @test occursin(r"^[A-Za-z0-9._+-]+$", name)
+    end
+
+    # two long lists that differ in one character that a file name cannot hold -
+    first_list = ["bafyreicid$(n)" * repeat("x", 40) for n ∈ 1:20];
+    second_list = copy(first_list);
+    second_list[20] = second_list[20] * ":";
+    third_list = copy(first_list);
+    third_list[20] = third_list[20] * "_";
+    long_names = String[];
+    for cids ∈ [first_list, second_list, third_list]
+        push!(long_names, BlueskySDK._file_name(build(MyBlueskySyncGetBlocksEndpointModel, (did = A_DID, cids = cids))));
+    end
+    @test length(unique(long_names)) == 3
+    @test all(length.(long_names) .<= 200)
+end

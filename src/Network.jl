@@ -141,17 +141,61 @@ function _valid_text(bytes::Vector{UInt8})::String
     return String(characters);
 end
 
+# a JSON web token: three parts of base64, the first of which starts with eyJ -
+const _TOKEN_PATTERN = r"eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*";
+
 """
-    _failure(status::Int64, request_url::String, body::Vector{UInt8}) -> BlueskyError
+    _secrets(client::BlueskyClient) -> Vector{String}
+
+The values of a client that no error and no log may show: the app password,
+and the access token and the refresh token of the session.
+"""
+function _secrets(client::BlueskyClient)::Vector{String}
+
+    secrets = String[];
+    if (isnothing(client.app_password) == false && isempty(client.app_password) == false)
+        push!(secrets, client.app_password);
+    end
+    if (isnothing(client.session) == false)
+        push!(secrets, client.session.access_jwt);
+        push!(secrets, client.session.refresh_jwt);
+    end
+
+    return secrets;
+end
+
+"""
+    _redact(text::String, secrets::Vector{String}) -> String
+
+The text with each of `secrets`, and any JSON web token, replaced by
+`[redacted]`. A server or a proxy can repeat the request in its answer, so an
+answer can hold the app password or a token.
+"""
+function _redact(text::String, secrets::Vector{String})::String
+
+    redacted = text;
+    for secret ∈ secrets
+        redacted = replace(redacted, secret => "[redacted]");
+    end
+
+    return replace(redacted, _TOKEN_PATTERN => "[redacted]");
+end
+
+"""
+    _failure(status::Int64, request_url::String, body::Vector{UInt8},
+        secrets::Vector{String}) -> BlueskyError
 
 The error of a response that failed. Bluesky answers a failed request with the
 body `{"error": ..., "message": ...}`; the error takes its name and its
 message from that body. For any other body, the message is the first 300
-characters of the body.
+characters of the body. Each of `secrets`, and any JSON web token, is replaced
+by `[redacted]` before the body is read, so that a cut message never ends with
+part of a secret.
 """
-function _failure(status::Int64, request_url::String, body::Vector{UInt8})::BlueskyError
+function _failure(status::Int64, request_url::String, body::Vector{UInt8},
+    secrets::Vector{String})::BlueskyError
 
-    text = _valid_text(body);
+    text = _redact(_valid_text(body), secrets);
     parsed = nothing;
     try
         parsed = JSON.parse(text);
@@ -193,8 +237,11 @@ end
         request_headers::Vector{Pair{String,String}}, body::String) -> HTTP.Response
 
 Send one request, and follow up to three redirects. Each hop waits its turn on
-the pacing clock of its host. A hop to another host drops the `Authorization`
-header, so that a token never reaches a server the account did not sign in to.
+the pacing clock of its host. A hop of a GET to another host, or to the same
+host by another scheme, drops the `Authorization` header, so that a token never
+reaches a server the account did not sign in to. A POST, which carries the app
+password or the refresh token, is never sent to another host: a redirect of a
+POST to another host raises a `BlueskyError`.
 """
 function _send(client::BlueskyClient, method::String, request_url::String,
     request_headers::Vector{Pair{String,String}}, body::String)::HTTP.Response
@@ -215,8 +262,15 @@ function _send(client::BlueskyClient, method::String, request_url::String,
             return response;
         end
 
-        # a hop to another host goes without the token -
+        # a POST carries a credential in its body or its header, so it never goes to another host -
         next_address = string(HTTP.resolvereference(HTTP.URI(address), location));
+        if (_host_key(next_address) != _host_key(address) && method != "GET")
+            throw(BlueskyError(Int64(response.status), "", request_url,
+                "Bluesky redirected the request to another host, $(_host_key(next_address)). " *
+                "A request that carries the app password or a token is not sent there."));
+        end
+
+        # a hop to another host goes without the token -
         if (_host_key(next_address) != _host_key(address))
             kept = Pair{String,String}[];
             for header ∈ headers
@@ -267,7 +321,8 @@ function _request(client::BlueskyClient, method::String, request_url::String,
             end
 
             # no response came back, so the error has no status -
-            failure = BlueskyError(nothing, "", request_url, first(sprint(showerror, cause), _MESSAGE_LENGTH));
+            failure = BlueskyError(nothing, "", request_url,
+                first(_redact(sprint(showerror, cause), _secrets(client)), _MESSAGE_LENGTH));
         end
 
         # wait before the next try: the next entry of retry_wait_seconds, unless Bluesky said how long -
@@ -281,7 +336,7 @@ function _request(client::BlueskyClient, method::String, request_url::String,
 
             # Bluesky answered with an error. Only a 429 and a server error are worth another try;
             # a 501 says the server does not run the method, which no later try changes -
-            failure = _failure(Int64(response.status), request_url, response.body);
+            failure = _failure(Int64(response.status), request_url, response.body, _secrets(client));
             if (response.status != 429 && (response.status < 500 || response.status == 501))
                 throw(failure);
             end
@@ -353,7 +408,9 @@ end
 
 Send an HTTP POST of `body`, a JSON text, to `request_url`, and return the
 response body. The package posts only to sign in and to refresh a session.
-The pacing, the redirects, and the retries are those of [`_http_get`](@ref).
+The pacing and the retries are those of [`_http_get`](@ref). A redirect to
+another host raises a `BlueskyError`, so that the app password and the refresh
+token never leave the account's host.
 
 ### Arguments
 - `client::BlueskyClient`: the client.
@@ -458,12 +515,18 @@ end
 
 The session of the signed-in account, ready for a request: the client signs
 in when it has no session, and refreshes the session when the access token
-expires within 5 minutes or when `force_refresh` is `true`. When the refresh
-fails, the client signs in again.
+expires within 5 minutes or when `force_refresh` is `true`. When Bluesky
+refuses the refresh token, with HTTP `400` or `401`, the client signs in
+again; any other failure of the refresh is raised, so that a busy or
+unavailable server does not spend a sign-in.
+
+A task holds `client.session_lock` while it signs in or refreshes, so that
+two tasks that share the client sign in once, and refresh with the newest
+refresh token.
 
 ### Throws
 - `ArgumentError`: when the client has no handle or no app password, before any request.
-- `BlueskyError`: when Bluesky refuses the sign-in.
+- `BlueskyError`: when Bluesky refuses the sign-in, or when the refresh fails in a way other than a refusal of the refresh token.
 """
 function _session!(client::BlueskyClient; force_refresh::Bool = false)::BlueskySession
 
@@ -473,27 +536,33 @@ function _session!(client::BlueskyClient; force_refresh::Bool = false)::BlueskyS
             "which reads config/credentials.toml."));
     end
 
-    # no session yet: sign in -
-    if (isnothing(client.session) == true)
-        return _sign_in!(client);
-    end
-
-    # a session that still has time left -
-    expires_soon = (client.session.access_expires_unix - time() < _REFRESH_MARGIN_SECONDS);
-    if (expires_soon == false && force_refresh == false)
-        return client.session;
-    end
-
-    # refresh, and sign in again when the refresh fails -
+    lock(client.session_lock);
     try
-        return _refresh!(client);
-    catch exception
-        if (isa(exception, BlueskyError) == false)
-            rethrow();
-        end
-    end
 
-    return _sign_in!(client);
+        # no session yet: sign in -
+        if (isnothing(client.session) == true)
+            return _sign_in!(client);
+        end
+
+        # a session that still has time left -
+        expires_soon = (client.session.access_expires_unix - time() < _REFRESH_MARGIN_SECONDS);
+        if (expires_soon == false && force_refresh == false)
+            return client.session;
+        end
+
+        # refresh; a refused refresh token calls for a new sign-in, and any other failure is raised -
+        try
+            return _refresh!(client);
+        catch exception
+            if (isa(exception, BlueskyError) == false || in(exception.status, [400, 401]) == false)
+                rethrow();
+            end
+        end
+
+        return _sign_in!(client);
+    finally
+        unlock(client.session_lock);
+    end
 end
 
 """
@@ -556,8 +625,17 @@ function _get_page(client::BlueskyClient, kind::Type, request_url::String,
     return String(_get_bytes(client, kind, request_url, host));
 end
 
+# the methods whose since field is a cursor, which Bluesky returns when the newer items run out -
+const _SINCE_CURSOR_METHODS = ["app.bsky.feed.getTimeline", "app.bsky.feed.getListFeed"];
+
 # the longest name of a file that download(...) saves, in characters -
 const _LONGEST_FILE_NAME = 200;
+
+# a value written into a file name as it is: lowercase letters, digits, `.`, and `-` -
+const _PLAIN_VALUE = r"^[a-z0-9.-]+$";
+
+# a DID written into a file name with `_` in place of each colon -
+const _PLAIN_DID = r"^did:(plc|web):[a-z0-9.-]+$";
 
 """
     _file_name(model::AbstractBlueskyEndpointModel) -> String
@@ -565,33 +643,63 @@ const _LONGEST_FILE_NAME = 200;
 The name of the file that [`download`](@ref) saves for `model`: the method's
 name and each value of the model that is not `nothing`, in the order of the
 fields, joined by `_`, then the model's file extension. The items of a list
-are joined by `+`, and each character other than a letter, a digit, `.`, `+`,
-or `-` becomes `_`. A name longer than 200 characters is cut, and ends with
-16 characters of the SHA-256 hash of the whole name, so that two long names
-stay different.
+are joined by `+`, and the colons of a DID become `_`, e.g.
+`com.atproto.sync.getRepo_did_plc_z72i7hdynmk6r22z27h6tvur.car`.
+
+A value other than a DID that has a character other than a lowercase letter,
+a digit, `.`, or `-`, such as the record key `"a:b"` or `"Ab"`, has each
+character other than a letter, a digit, `.`, `+`, or `-` replaced by `_`, and
+the name then ends with 16 characters of the SHA-256 hash of the method and the
+values as given. Two models with different values thus never share a name,
+even on a disk that does not tell capital letters from lowercase ones. A name
+longer than 200 characters is cut, and also ends with that hash.
 """
 function _file_name(model::AbstractBlueskyEndpointModel)::String
 
     kind = typeof(model);
     parts = String[_method(kind)];
+    given = String[_method(kind)];
+    changed = false;
     for field ∈ fieldnames(kind)
         value = getfield(model, field);
         if (isnothing(value) == true)
             continue;
         end
+
+        # each value, or each item of a list, as given -
+        items = String[];
         if (isa(value, AbstractVector) == true)
-            push!(parts, join(string.(value), "+"));
+            for item ∈ value
+                push!(items, string(item));
+            end
         else
-            push!(parts, string(value));
+            push!(items, string(value));
         end
+        push!(given, "$(field)=$(repr(items))");
+
+        # each item in the name: a DID or a plain value as it is, anything else marked as changed -
+        written = String[];
+        for item ∈ items
+            if (occursin(_PLAIN_DID, item) == true)
+                push!(written, replace(item, ":" => "_"));
+            elseif (occursin(_PLAIN_VALUE, item) == true)
+                push!(written, item);
+            else
+                push!(written, replace(item, r"[^A-Za-z0-9.+-]" => "_"));
+                changed = true;
+            end
+        end
+        push!(parts, join(written, "+"));
     end
-    stem = replace(join(parts, "_"), r"[^A-Za-z0-9.+-]" => "_");
+    stem = join(parts, "_");
     extension = _file_extension(kind);
 
-    # a long name keeps its start and a hash of the whole name -
-    if (length(stem) + length(extension) > _LONGEST_FILE_NAME)
-        digest = first(bytes2hex(SHA.sha256(stem)), 16);
-        stem = first(stem, _LONGEST_FILE_NAME - length(extension) - length(digest) - 1) * "_" * digest;
+    # a changed value or a long name keeps a hash of the values as given -
+    too_long = (length(stem) + length(extension) > _LONGEST_FILE_NAME);
+    if (changed == true || too_long == true)
+        digest = first(bytes2hex(SHA.sha256(join(given, "\n"))), 16);
+        room = _LONGEST_FILE_NAME - length(extension) - length(digest) - 1;
+        stem = first(stem, room) * "_" * digest;
     end
 
     return stem * extension;
@@ -609,6 +717,13 @@ Send the request that `model` describes, and return the answer as a table.
 The `api` method reads one page by default. A method whose answer comes in
 pages has a `cursor` field; with `max_pages` above `1`, or `nothing` for every
 page, the method follows the cursor and joins the pages into one table.
+
+The `since` field of the models of `app.bsky.feed.getTimeline` and
+`app.bsky.feed.getListFeed` holds a cursor, and asks for the items newer than
+that cursor only. When the newer items run out, Bluesky returns the `since`
+cursor itself. The pages then stop, and the `"next_cursor"` metadata of the
+table is `nothing`. To read the older items, build a model without `since`,
+with `cursor` set to the `since` cursor.
 
 ### Arguments
 - `client::BlueskyClient`: the client.
@@ -688,6 +803,12 @@ function api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
             break;
         end
 
+        # a read bounded by since ends when Bluesky returns the since cursor, which marks the end of the newer items -
+        if (in(_method(kind), _SINCE_CURSOR_METHODS) == true && token == model.since)
+            next_cursor = nothing;
+            break;
+        end
+
         # a cursor that comes back would repeat the same pages without end -
         if (in(token, seen_cursors) == true)
             throw(ErrorException("$(name): Bluesky returned the cursor \"$(token)\" twice. The " *
@@ -728,10 +849,14 @@ refuses them: those of `com.atproto.sync.getBlob`, `getBlocks`, `getCheckout`,
 
 The name of the file is the method's name and the model's values, joined by
 `_`, e.g. `com.atproto.sync.getRepo_did_plc_z72i7hdynmk6r22z27h6tvur.car`. The
-items of a list are joined by `+`, and each character other than a letter, a
-digit, `.`, `+`, or `-` becomes `_`. A name longer than 200 characters is cut,
-and ends with 16 characters of the SHA-256 hash of the whole name. The file
-replaces a file of the same name.
+items of a list are joined by `+`, and the colons of a DID become `_`. A value
+other than a DID that has a character other than a lowercase letter, a digit,
+`.`, or `-`, such as the record key `"a:b"`, has each character other than a
+letter, a digit, `.`, `+`, or `-` replaced by `_`, and the name then ends with
+16 characters of the SHA-256 hash of the method and the values as given, so
+that two models with different values never share a name. A name longer than
+200 characters is cut, and also ends with that hash. The file replaces a file
+of the same name, but never a directory.
 
 ### Arguments
 - `client::BlueskyClient`: the client.
@@ -743,7 +868,7 @@ replaces a file of the same name.
 - `String`: the path of the saved file.
 
 ### Throws
-- `ArgumentError`: when the model's method returns JSON, which [`api`](@ref) reads, or when `model` was never built.
+- `ArgumentError`: when the model's method returns JSON, which [`api`](@ref) reads, when `model` was never built, or when a directory has the name of the file.
 - `BlueskyError`: when the request fails.
 
 ### Example
@@ -765,12 +890,30 @@ function Base.download(client::BlueskyClient, model::AbstractBlueskyEndpointMode
     request_url = url(client, model; host = host);
     bytes = _get_bytes(client, kind, request_url, host);
 
-    # write a temporary file, then rename it, so that a failed write leaves no part of a file under the name -
+    # a directory under the name of the file is never replaced -
     mkpath(directory);
     path = joinpath(directory, _file_name(model));
-    temporary = path * ".part";
-    write(temporary, bytes);
-    mv(temporary, path; force = true);
+    if (isdir(path) == true)
+        throw(ArgumentError("download: $(path) is a directory. Move that directory, or save the file in another directory."));
+    end
+
+    # write a temporary file of a unique name, then rename it, so that a failed
+    # write leaves no part of a file under the name, and two downloads at once
+    # never write to one temporary file -
+    (temporary, stream) = mktemp(directory);
+    try
+        write(stream, bytes);
+        close(stream);
+
+        # a temporary file is readable by its owner only; the saved file is readable by all, as a new file is -
+        chmod(temporary, 0o644);
+        Base.Filesystem.rename(temporary, path);
+    finally
+        close(stream);
+        if (isfile(temporary) == true)
+            rm(temporary);
+        end
+    end
 
     return path;
 end

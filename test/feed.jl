@@ -239,3 +239,32 @@ end
         @test names(table) == columns
     end
 end
+
+@testset "a time stamp with other digits or an offset out of range is missing" begin
+    @test ismissing(BlueskySDK._bluesky_time("٢٠٢٦-12-08T14:59:20Z"))
+    @test ismissing(BlueskySDK._bluesky_time("2026-12-08T14:59:20+25:68"))
+    @test ismissing(BlueskySDK._bluesky_time("2026-12-08T14:59:20-05:60"))
+    @test BlueskySDK._bluesky_time("2026-12-08T14:59:20+23:59") == DateTime(2026, 12, 7, 15, 0, 20)
+end
+
+@testset "a feed read with since stops at the since cursor" begin
+    requests = Ref(0);
+    function bounded(request::HTTP.Request)::HTTP.Response
+        requests[] += 1;
+        page = JSON.parse(String(fixture("app.bsky.feed.getListFeed.json")));
+        page["cursor"] = "since-cursor";
+        return HTTP.Response(200, JSON.json(page));
+    end
+    routes = Dict{String,Function}("app.bsky.feed.getListFeed" => bounded);
+    server, base_url = start_server(xrpc_responder(routes = routes));
+    try
+        model = build(MyBlueskyFeedGetListFeedEndpointModel,
+            (list = "at://did:plc:user1/app.bsky.graph.list/3abc", since = "since-cursor"));
+        table = api(test_client(base_url), model; max_pages = nothing);
+        @test requests[] == 1
+        @test nrow(table) > 0
+        @test metadata(table, "next_cursor") === nothing
+    finally
+        close(server);
+    end
+end

@@ -244,3 +244,62 @@ end
         close(server);
     end
 end
+
+@testset "a POST that is redirected to another host is refused" begin
+    received = Ref(0);
+    target_server, target_url, target_counter = counting_server(function (n, request)
+        received[] += 1;
+        return HTTP.Response(200, "{}");
+    end);
+    origin_server, origin_url, origin_counter = counting_server(function (n, request)
+        return HTTP.Response(307, ["Location" => "$(target_url)/xrpc/com.atproto.server.createSession"], "");
+    end);
+    try
+        client = test_client(origin_url);
+        request_url = "$(origin_url)/xrpc/com.atproto.server.createSession";
+        @test_throws BlueskyError BlueskySDK._http_post(client, request_url, "{\"password\":\"abcd-efgh-ijkl-mnop\"}")
+        @test received[] == 0
+        @test origin_counter.count == 1
+    finally
+        close(origin_server);
+        close(target_server);
+    end
+end
+
+@testset "the scheme is part of a host" begin
+    @test BlueskySDK._host_key("https://bsky.social") == BlueskySDK._host_key("https://BSKY.social:443/xrpc/m")
+    @test BlueskySDK._host_key("http://bsky.social:443") != BlueskySDK._host_key("https://bsky.social")
+    client = BlueskyClient(; handle = "account.test", app_password = "abcd-efgh-ijkl-mnop");
+    @test BlueskySDK._needs_token(client, MyBlueskyFeedGetTimelineEndpointModel, "https://bsky.social") == true
+    @test BlueskySDK._needs_token(client, MyBlueskyFeedGetTimelineEndpointModel, "http://bsky.social:443") == false
+end
+
+@testset "an error and a retry warning never hold the app password or a token" begin
+    secret = "abcd-efgh-ijkl-mnop";
+    token = "eyJhbGciOi.eyJzdWIi.c2lnbmF0dXJl";
+    echo = JSON.json(Dict("error" => "Echo$(secret)", "message" => "you sent $(secret) and Bearer $(token)"));
+    server, base_url, counter = counting_server(function (n, request)
+        return HTTP.Response(503, ["Content-Type" => "application/json"], echo);
+    end);
+    try
+        client = test_client(base_url; handle = "account.test", app_password = secret, retry_wait_seconds = [0.0]);
+        logger = Test.TestLogger();
+        failure = Logging.with_logger(logger) do
+            try
+                BlueskySDK._sign_in!(client);
+            catch exception
+                return exception;
+            end
+            return nothing;
+        end
+        @test failure isa BlueskyError
+        @test counter.count == 2
+        for text ∈ [failure.error, failure.message, sprint(showerror, failure), string(logger.logs)]
+            @test occursin(secret, text) == false
+            @test occursin("eyJhbGciOi", text) == false
+        end
+        @test occursin("[redacted]", failure.message)
+    finally
+        close(server);
+    end
+end

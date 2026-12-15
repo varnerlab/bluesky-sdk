@@ -10,7 +10,7 @@
 
 Endpoint model for the Bluesky method `app.bsky.notification.getPreferences`,
 `GET /xrpc/app.bsky.notification.getPreferences` at the account's host, with the token of the signed-in account. This endpoint
-returns the notification settings of the signed-in account, as one row with the column `preferences`, the settings of each kind of notification.
+returns the notification settings of the signed-in account, as one row with a column for each kind of notification, e.g. `preferences_like`, which holds the settings of that kind.
 
 ### Fields
 None: the method `app.bsky.notification.getPreferences` takes no parameters.

@@ -51,7 +51,7 @@ end
 _method(::Type{MyBlueskyServerDescribeServerEndpointModel})::String = "com.atproto.server.describeServer";
 _host_kind(::Type{MyBlueskyServerDescribeServerEndpointModel})::Symbol = :account;
 _default_handler(::Type{MyBlueskyServerDescribeServerEndpointModel})::Function = process_object_response_dataframe;
-_columns(::Type{MyBlueskyServerDescribeServerEndpointModel})::Vector{String} = ["inviteCodeRequired", "phoneVerificationRequired", "blobUploadLimit", "availableUserDomains", "links", "contact", "did"];
+_columns(::Type{MyBlueskyServerDescribeServerEndpointModel})::Vector{String} = ["inviteCodeRequired", "phoneVerificationRequired", "blobUploadLimit", "availableUserDomains", "links_privacyPolicy", "links_termsOfService", "contact_email", "did"];
 
 """
     build(model::Type{MyBlueskyServerDescribeServerEndpointModel}, data::NamedTuple) -> MyBlueskyServerDescribeServerEndpointModel

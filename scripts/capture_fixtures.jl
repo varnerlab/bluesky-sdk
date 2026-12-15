@@ -43,7 +43,7 @@ const MOST_BYTES = 40_000;
 const TEXT_KEYS = ["displayName", "description", "text", "alt", "title", "pronouns", "website", "name"];
 
 # the keys whose link to an image or a video is replaced by a placeholder link -
-const MEDIA_KEYS = ["avatar", "banner", "thumb", "fullsize", "playlist"];
+const MEDIA_KEYS = ["avatar", "banner", "thumb", "thumbnail", "fullsize", "playlist"];
 
 # a DID inside any text: did:plc: and 24 letters and digits, or did:web: and a domain -
 const DID_PATTERN = r"did:plc:[a-z2-7]{24}|did:web:[A-Za-z0-9.%_-]+(?::[A-Za-z0-9.%_-]+)*";
@@ -53,6 +53,9 @@ const BASE64_PATTERN = r"^[A-Za-z0-9+/_-]{16,}={0,2}$";
 
 # a DID with underscores in place of the colons, as in a cursor of app.bsky.graph.getFollowers -
 const UNDERSCORE_DID_PATTERN = r"did_plc_[a-z2-7]{24}";
+
+# a DID with each colon written %3A, as in a link to a video -
+const ESCAPED_DID_PATTERN = r"did%3[Aa]plc%3[Aa][a-z2-7]{24}";
 
 # a text that is an email address, and a text that is a token -
 const EMAIL_PATTERN = r"^[^@\s/]+@[^@\s/]+\.[A-Za-z]{2,}$";
@@ -191,8 +194,9 @@ end
 """
     scrub_text(scrubber::Scrubber, text::String) -> String
 
-A text with every DID in the text replaced, and a whole text that is an email
-address or a token replaced.
+A text with every DID in the text replaced, also a DID written with `_` or
+`%3A` in place of each colon, and a whole text that is an email address or a
+token replaced.
 """
 function scrub_text(scrubber::Scrubber, text::String)::String
 
@@ -255,6 +259,13 @@ function scrub_text(scrubber::Scrubber, text::String)::String
     for found ∈ collect(eachmatch(UNDERSCORE_DID_PATTERN, scrubbed))
         did = replace(String(found.match), "_" => ":");
         placeholder = replace(did_placeholder!(scrubber, did), ":" => "_");
+        scrubbed = replace(scrubbed, String(found.match) => placeholder);
+    end
+
+    # a DID with escaped colons gets the placeholder of the same DID, with its colons escaped -
+    for found ∈ collect(eachmatch(ESCAPED_DID_PATTERN, scrubbed))
+        did = replace(String(found.match), r"%3[Aa]" => ":");
+        placeholder = replace(did_placeholder!(scrubber, did), ":" => "%3A");
         scrubbed = replace(scrubbed, String(found.match) => placeholder);
     end
 

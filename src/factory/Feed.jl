@@ -636,7 +636,7 @@ end
 _method(::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel})::String = "app.bsky.embed.getEmbedExternalView";
 _host_kind(::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel})::Symbol = :public;
 _default_handler(::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel})::Function = process_object_response_dataframe;
-_columns(::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel})::Vector{String} = ["view", "data", "associatedRefs", "associatedRecords", "unverifiedAssociatedRefs", "unverifiedAssociatedRecords"];
+_columns(::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel})::Vector{String} = ["view_external", "view_data", "data", "associatedRefs", "associatedRecords", "unverifiedAssociatedRefs", "unverifiedAssociatedRecords"];
 
 """
     build(model::Type{MyBlueskyEmbedGetEmbedExternalViewEndpointModel}, data::NamedTuple) -> MyBlueskyEmbedGetEmbedExternalViewEndpointModel

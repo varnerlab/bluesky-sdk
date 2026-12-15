@@ -195,3 +195,51 @@ end
         close(server);
     end
 end
+
+@testset "two tasks sign in once" begin
+    counts = SessionCounts();
+    route = DataRoute(0, String[], 0);
+    routes = fake_session_routes(; counts = counts);
+    quick_sign_in = routes["com.atproto.server.createSession"];
+    function slow_sign_in(request::HTTP.Request)::HTTP.Response
+        sleep(0.3);
+        return quick_sign_in(request);
+    end
+    routes["com.atproto.server.createSession"] = slow_sign_in;
+    routes["app.bsky.test.getThing"] = data_route(route);
+    server, base_url = start_server(xrpc_responder(routes = routes));
+    try
+        client = signed_in_client(base_url);
+        first_task = @async api(client, TestAccountModel());
+        second_task = @async api(client, TestAccountModel());
+        fetch(first_task);
+        fetch(second_task);
+        @test counts.sign_ins == 1
+        @test client.sign_ins == 1
+        @test route.requests == 2
+    finally
+        close(server);
+    end
+end
+
+@testset "a refresh that the server cannot answer is raised, not a new sign-in" begin
+    counts = SessionCounts();
+    route = DataRoute(0, String[], 0);
+    server, base_url = signed_in_server(counts, route; lifetime_seconds = 100.0, refresh_status = 503);
+    try
+        client = signed_in_client(base_url);
+        api(client, TestAccountModel());
+        failure = nothing;
+        try
+            api(client, TestAccountModel());
+        catch exception
+            failure = exception;
+        end
+        @test failure isa BlueskyError
+        @test failure isa BlueskyError && failure.status == 503
+        @test counts.sign_ins == 1
+        @test client.sign_ins == 1
+    finally
+        close(server);
+    end
+end

@@ -221,6 +221,7 @@ password from `config/credentials.toml`.
 - `app_password::Union{Nothing,String}`: the app password of that account, or `nothing`. The printed form of a client never shows the app password.
 - `session::Union{Nothing,BlueskySession}`: the tokens of the signed-in account, or `nothing` before the first sign-in.
 - `sign_ins::Int64`: the number of times this client has signed in.
+- `session_lock::ReentrantLock`: the lock that a task holds while it signs in or refreshes the session, so that two tasks that share the client sign in once. Every constructor makes a new lock.
 - `user_agent::String`: the value of the `User-Agent` header of each request.
 - `timeout_seconds::Float64`: the connection and read timeouts, in seconds.
 - `public_interval_seconds::Float64`: the shortest time between two requests to the public AppView.
@@ -229,7 +230,7 @@ password from `config/credentials.toml`.
 - `retry_wait_seconds::Vector{Float64}`: how long to wait before each retry of a request that failed with an HTTP status of `500` or above other than `501`, or with no response, and of an HTTP `429` that came without a `ratelimit-reset` header. The number of entries is the number of retries.
 
 ### Constructors
-- `BlueskyClient(public_base_url::String, account_base_url::String, relay_base_url::String, plc_base_url::String, jetstream_url::String, handle::Union{Nothing,String}, app_password::Union{Nothing,String}, session::Union{Nothing,BlueskySession}, sign_ins::Int64, user_agent::String, timeout_seconds::Float64, public_interval_seconds::Float64, account_interval_seconds::Float64, relay_interval_seconds::Float64, retry_wait_seconds::Vector{Float64})`: returns a client with these values, unchecked.
+- `BlueskyClient(public_base_url::String, account_base_url::String, relay_base_url::String, plc_base_url::String, jetstream_url::String, handle::Union{Nothing,String}, app_password::Union{Nothing,String}, session::Union{Nothing,BlueskySession}, sign_ins::Int64, user_agent::String, timeout_seconds::Float64, public_interval_seconds::Float64, account_interval_seconds::Float64, relay_interval_seconds::Float64, retry_wait_seconds::Vector{Float64})`: returns a client with these values, unchecked, and a new `session_lock`.
 - `BlueskyClient(; kwargs...)`: returns a client with the defaults, and with any field named as a keyword set to the value given. This constructor checks every value.
 """
 mutable struct BlueskyClient
@@ -246,6 +247,7 @@ mutable struct BlueskyClient
     app_password::Union{Nothing,String}
     session::Union{Nothing,BlueskySession}
     sign_ins::Int64
+    session_lock::ReentrantLock
 
     # how the requests are sent -
     user_agent::String
@@ -276,6 +278,7 @@ mutable struct BlueskyClient
         client.app_password = app_password;
         client.session = session;
         client.sign_ins = sign_ins;
+        client.session_lock = ReentrantLock();
         client.user_agent = user_agent;
         client.timeout_seconds = timeout_seconds;
         client.public_interval_seconds = public_interval_seconds;

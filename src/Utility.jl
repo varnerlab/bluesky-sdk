@@ -18,8 +18,8 @@
 # =============================================================================
 # --- PRIVATE METHODS BELOW HERE ------------------------------------------------------------------------------- #
 
-# a time stamp: the date, the time, an optional fraction, and Z or an offset -
-const _TIME_PATTERN = r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:\d{2})$";
+# a time stamp: the date, the time, an optional fraction, and Z or an offset, in the digits 0 to 9 only -
+const _TIME_PATTERN = r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]+))?([Zz]|[+-][0-9]{2}:[0-9]{2})$";
 
 """
     _bluesky_time(value) -> Union{Missing,DateTime}
@@ -34,7 +34,7 @@ away.
 - `value`: the value of a time field, as JSON.jl parsed it.
 
 ### Returns
-- `Union{Missing,DateTime}`: the time in UTC, or `missing` for a value that is not text, for an empty text, and for a text that is not a time stamp of these forms or names a date that does not exist.
+- `Union{Missing,DateTime}`: the time in UTC, or `missing` for a value that is not text, for an empty text, and for a text that is not a time stamp of these forms, that is written with digits other than `0` to `9`, that names a date that does not exist, or whose offset has more than `23` hours or more than `59` minutes.
 """
 function _bluesky_time(value)::Union{Missing,DateTime}
 
@@ -77,7 +77,12 @@ function _bluesky_time(value)::Union{Missing,DateTime}
     if (startswith(zone, "-") == true)
         sign = -1;
     end
-    offset = Hour(parse(Int, zone[2:3])) + Minute(parse(Int, zone[5:6]));
+    offset_hours = parse(Int, zone[2:3]);
+    offset_minutes = parse(Int, zone[5:6]);
+    if (offset_hours > 23 || offset_minutes > 59)
+        return missing;
+    end
+    offset = Hour(offset_hours) + Minute(offset_minutes);
     if (sign == 1)
         return written - offset;
     end
