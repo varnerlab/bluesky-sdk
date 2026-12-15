@@ -2,7 +2,14 @@
 # BlueskySDK | the network
 # =============================================================================
 # The HTTP calls of the package: a GET and a POST, each paced, each retried
-# when a later try can succeed.
+# when a later try can succeed; the sign-in and the session; and api(...).
+#
+# The client signs in at the first call of a method that needs sign-in, and
+# keeps the tokens in memory. Before a call, the client refreshes the session
+# when the access token expires within 5 minutes. When the account's host
+# answers that the token has expired, the client refreshes once and repeats
+# the call. When the refresh fails, the client signs in again. The token goes
+# only to the account's host.
 #
 # Bluesky limits the number of requests from one IP address, e.g. 3000 per 5
 # minutes at the account's host. So every request waits its turn: the package
@@ -362,9 +369,178 @@ The pacing, the redirects, and the retries are those of [`_http_get`](@ref).
 function _http_post(client::BlueskyClient, request_url::String, body::String;
     headers::Vector{Pair{String,String}} = Pair{String,String}[])::Vector{UInt8}
 
-    request_headers = vcat(["Content-Type" => "application/json"], headers);
+    # a POST without a body, e.g. a refresh of the session, has no content type -
+    request_headers = copy(headers);
+    if (isempty(body) == false)
+        request_headers = vcat(["Content-Type" => "application/json"], headers);
+    end
 
     return _request(client, "POST", request_url, request_headers, body);
+end
+
+# the time before the expiry of the access token at which the client refreshes, in seconds -
+const _REFRESH_MARGIN_SECONDS = 300.0;
+
+# the names of the errors with which Bluesky refuses an expired or a bad token -
+const _TOKEN_ERRORS = ["ExpiredToken", "InvalidToken"];
+
+"""
+    _session_from(body::Vector{UInt8}) -> BlueskySession
+
+The session in the answer of `createSession` or `refreshSession`.
+"""
+function _session_from(body::Vector{UInt8})::BlueskySession
+
+    answer = JSON.parse(String(copy(body)));
+    access_jwt = String(answer["accessJwt"]);
+
+    return BlueskySession(String(answer["did"]), String(answer["handle"]), access_jwt,
+        String(answer["refreshJwt"]), _token_expiry(access_jwt));
+end
+
+"""
+    _sign_in!(client::BlueskyClient) -> BlueskySession
+
+Sign in with the handle and the app password, with
+`com.atproto.server.createSession` at the account's host, and keep the
+session on the client. Each call adds `1` to `client.sign_ins`, because
+Bluesky counts each sign-in, at most 30 per 5 minutes and 300 per day for one
+account.
+
+### Throws
+- `BlueskyError`: when Bluesky refuses the sign-in. A refusal of the handle and the app password, HTTP `401`, says to check `config/credentials.toml`.
+"""
+function _sign_in!(client::BlueskyClient)::BlueskySession
+
+    request_url = "$(client.account_base_url)/xrpc/com.atproto.server.createSession";
+    body = JSON.json(Dict("identifier" => client.handle, "password" => client.app_password));
+
+    client.sign_ins += 1;
+    answer = UInt8[];
+    try
+        answer = _http_post(client, request_url, body);
+    catch exception
+        if (isa(exception, BlueskyError) == true && exception.status == 401)
+            throw(BlueskyError(401, exception.error, request_url,
+                "Bluesky refused the handle and app password. Check config/credentials.toml."));
+        end
+        rethrow();
+    end
+
+    client.session = _session_from(answer);
+
+    return client.session;
+end
+
+"""
+    _refresh!(client::BlueskyClient) -> BlueskySession
+
+Buy a new access token with the refresh token, with
+`com.atproto.server.refreshSession` at the account's host, and keep the new
+session on the client.
+
+### Throws
+- `BlueskyError`: when Bluesky refuses the refresh.
+"""
+function _refresh!(client::BlueskyClient)::BlueskySession
+
+    request_url = "$(client.account_base_url)/xrpc/com.atproto.server.refreshSession";
+    headers = ["Authorization" => "Bearer $(client.session.refresh_jwt)"];
+    client.session = _session_from(_http_post(client, request_url, ""; headers = headers));
+
+    return client.session;
+end
+
+"""
+    _session!(client::BlueskyClient; force_refresh::Bool = false) -> BlueskySession
+
+The session of the signed-in account, ready for a request: the client signs
+in when it has no session, and refreshes the session when the access token
+expires within 5 minutes or when `force_refresh` is `true`. When the refresh
+fails, the client signs in again.
+
+### Throws
+- `ArgumentError`: when the client has no handle or no app password, before any request.
+- `BlueskyError`: when Bluesky refuses the sign-in.
+"""
+function _session!(client::BlueskyClient; force_refresh::Bool = false)::BlueskySession
+
+    # a client without credentials cannot sign in -
+    if (isnothing(client.handle) == true || isnothing(client.app_password) == true)
+        throw(ArgumentError("This method needs sign-in. Make the client with load_client(), " *
+            "which reads config/credentials.toml."));
+    end
+
+    # no session yet: sign in -
+    if (isnothing(client.session) == true)
+        return _sign_in!(client);
+    end
+
+    # a session that still has time left -
+    expires_soon = (client.session.access_expires_unix - time() < _REFRESH_MARGIN_SECONDS);
+    if (expires_soon == false && force_refresh == false)
+        return client.session;
+    end
+
+    # refresh, and sign in again when the refresh fails -
+    try
+        return _refresh!(client);
+    catch exception
+        if (isa(exception, BlueskyError) == false)
+            rethrow();
+        end
+    end
+
+    return _sign_in!(client);
+end
+
+"""
+    _needs_token(client::BlueskyClient, kind::Type, host::Union{Nothing,String}) -> Bool
+
+Whether a request of the model type `kind` carries the token: only a model of
+the account's host, and only when the request goes to the account's host. A
+request sent with `host` to any other server goes without the token.
+"""
+function _needs_token(client::BlueskyClient, kind::Type, host::Union{Nothing,String})::Bool
+
+    if (_host_kind(kind) != :account)
+        return false;
+    end
+    if (isnothing(host) == true)
+        return true;
+    end
+
+    return (_host_key(host) == _host_key(client.account_base_url));
+end
+
+"""
+    _get_page(client::BlueskyClient, kind::Type, request_url::String, host::Union{Nothing,String}) -> String
+
+The body of one page of an answer. A request to the account's host carries
+the token of the session; when Bluesky answers that the token has expired,
+the client refreshes the session once and repeats the request once.
+"""
+function _get_page(client::BlueskyClient, kind::Type, request_url::String,
+    host::Union{Nothing,String})::String
+
+    # a public request carries no token -
+    if (_needs_token(client, kind, host) == false)
+        return String(_http_get(client, request_url));
+    end
+
+    session = _session!(client);
+    try
+        return String(_http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]));
+    catch exception
+        if (isa(exception, BlueskyError) == false || in(exception.error, _TOKEN_ERRORS) == false)
+            rethrow();
+        end
+    end
+
+    # the token expired: refresh once, and repeat the request once -
+    session = _session!(client; force_refresh = true);
+
+    return String(_http_get(client, request_url; headers = ["Authorization" => "Bearer $(session.access_jwt)"]));
 end
 
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
@@ -428,7 +604,7 @@ function api(client::BlueskyClient, model::AbstractBlueskyEndpointModel;
     first_page_values = Pair{String,Any}[];
     next_cursor = nothing;
     while (true)
-        body = String(_http_get(client, request_url));
+        body = _get_page(client, kind, request_url, host);
         push!(pages, handler(kind, body));
         parsed = JSON.parse(body);
 

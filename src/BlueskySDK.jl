@@ -2,7 +2,9 @@ module BlueskySDK
 
     # load external packages -
     import HTTP # make the HTTP calls, and encode text for a URL
-    import JSON # parse the JSON text that Bluesky returns
+    import JSON # parse the JSON text that Bluesky returns, and write the body of a sign-in
+    import TOML # read the credentials file
+    import Base64: base64decode # read the expiry of a token
     import Dates: DateTime, unix2datetime # the time stamps of the records, and the expiry of a session
     import Dates: Hour, Minute # the offset from UTC of a time stamp
     import DataFrames: DataFrame, metadata, metadata! # tables for the answers
@@ -21,7 +23,7 @@ module BlueskySDK
     # ---------------------------------------------------------------------
 
     # the client, the session, and the error -
-    export BlueskyClient, BlueskySession, BlueskyError
+    export BlueskyClient, BlueskySession, BlueskyError, load_client
 
     # the verbs. build makes a model, url gives its address, api reads it -
     export build, url, api

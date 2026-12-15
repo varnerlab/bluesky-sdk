@@ -9,6 +9,7 @@
 # =============================================================================
 using BlueskySDK
 import HTTP
+import Base64
 import JSON
 import Logging
 
@@ -207,4 +208,80 @@ function check_endpoint(case::EndpointCase, client::BlueskyClient, base_url::Str
     end
 
     return nothing;
+end
+
+"""
+    SessionCounts
+
+How many times the fake sign-in routes were called.
+
+### Fields
+- `sign_ins::Int`: the calls to `com.atproto.server.createSession`.
+- `refreshes::Int`: the calls to `com.atproto.server.refreshSession`.
+"""
+mutable struct SessionCounts
+    sign_ins::Int
+    refreshes::Int
+end
+SessionCounts() = SessionCounts(0, 0);
+
+"""
+    base64url(text::String) -> String
+
+The text in base64url without padding, the encoding of the parts of a JSON web token.
+"""
+function base64url(text::String)::String
+    return rstrip(replace(Base64.base64encode(text), '+' => '-', '/' => '_'), '=');
+end
+
+"""
+    fake_token(lifetime_seconds::Float64, kind::String) -> String
+
+A JSON web token of the form Bluesky sends, whose `exp` claim is
+`lifetime_seconds` from now. The signature is not real.
+"""
+function fake_token(lifetime_seconds::Float64, kind::String)::String
+    header = base64url("{\"typ\":\"$(kind)\",\"alg\":\"ES256K\"}");
+    payload = base64url("{\"scope\":\"com.atproto.appPass\",\"sub\":\"did:plc:account\",\"exp\":$(floor(Int, time() + lifetime_seconds))}");
+    return "$(header).$(payload).sig";
+end
+
+"""
+    fake_session_routes(; counts::SessionCounts = SessionCounts(), lifetime_seconds::Float64 = 7200.0,
+        sign_in_status::Int = 200, refresh_status::Int = 200) -> Dict{String,Function}
+
+Routes for `xrpc_responder(...)` that answer `createSession` and
+`refreshSession` the way Bluesky does, with tokens that expire
+`lifetime_seconds` from now, and count the calls in `counts`. A status other
+than `200` answers that call with the error Bluesky sends for it.
+"""
+function fake_session_routes(; counts::SessionCounts = SessionCounts(), lifetime_seconds::Float64 = 7200.0,
+    sign_in_status::Int = 200, refresh_status::Int = 200)::Dict{String,Function}
+
+    function session_body()::String
+        return JSON.json(Dict("did" => "did:plc:account", "handle" => "account.test",
+            "accessJwt" => fake_token(lifetime_seconds, "at+jwt"), "refreshJwt" => fake_token(7_776_000.0, "refresh+jwt"),
+            "email" => "account@example.test", "active" => true));
+    end
+
+    function create_session(request::HTTP.Request)::HTTP.Response
+        counts.sign_ins += 1;
+        if (sign_in_status != 200)
+            return HTTP.Response(sign_in_status, ["Content-Type" => "application/json"],
+                JSON.json(Dict("error" => "AuthenticationRequired", "message" => "Invalid identifier or password")));
+        end
+        return HTTP.Response(200, ["Content-Type" => "application/json"], session_body());
+    end
+
+    function refresh_session(request::HTTP.Request)::HTTP.Response
+        counts.refreshes += 1;
+        if (refresh_status != 200)
+            return HTTP.Response(refresh_status, ["Content-Type" => "application/json"],
+                JSON.json(Dict("error" => "ExpiredToken", "message" => "Token has expired")));
+        end
+        return HTTP.Response(200, ["Content-Type" => "application/json"], session_body());
+    end
+
+    return Dict{String,Function}("com.atproto.server.createSession" => create_session,
+        "com.atproto.server.refreshSession" => refresh_session);
 end

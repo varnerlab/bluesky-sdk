@@ -1,8 +1,13 @@
 # =============================================================================
 # BlueskySDK | the utilities
 # =============================================================================
-# The reading of a Bluesky time stamp, and the flattening of a nested JSON
-# object into the columns of a table.
+# The reading of the credentials file, the reading of a token's expiry, the
+# reading of a Bluesky time stamp, and the flattening of a nested JSON object
+# into the columns of a table.
+#
+# The credentials file holds the app password of the account. No error of
+# this file names a value of the credentials file, and the text of a TOML
+# error, which can quote a line of the file, is never passed on.
 #
 # Bluesky writes its own times as e.g. "2026-12-08T14:59:20.346Z", but the
 # time stamps inside a record, e.g. the createdAt of a post, are written by
@@ -119,4 +124,140 @@ function _flatten(object, prefix::String, fields::Vector{String})::Dict{String,A
     return columns;
 end
 
+"""
+    _read_credentials(path::AbstractString, section::AbstractString) -> Dict{String,Any}
+
+The table `section` of the credentials file at `path`.
+
+### Throws
+- `ArgumentError`: when the file does not exist, when the file is not valid TOML, or when the file has no table `section`. No message quotes a line of the file.
+"""
+function _read_credentials(path::AbstractString, section::AbstractString)::Dict{String,Any}
+
+    if (isfile(path) == false)
+        throw(ArgumentError("credentials file not found: $(path). Copy " *
+            "config/credentials-template.toml to config/credentials.toml, and fill in the " *
+            "handle and the app password of the account."));
+    end
+
+    # the error of the TOML parser can quote a line of the file, so it is not passed on -
+    configuration = nothing;
+    try
+        configuration = TOML.parsefile(path);
+    catch
+        configuration = nothing;
+    end
+    if (isnothing(configuration) == true)
+        throw(ArgumentError("We cannot read $(path). Check that each value is between the " *
+            "quotes on its line, and compare the file with config/credentials-template.toml."));
+    end
+
+    credentials = get(configuration, section, nothing);
+    if (isa(credentials, Dict) == false)
+        throw(ArgumentError("missing [$(section)] table in $(path) " *
+            "(available tables: $(join(collect(keys(configuration)), ", ")))"));
+    end
+
+    return credentials;
+end
+
+"""
+    _credential_entry(credentials::Dict{String,Any}, key::String, path::AbstractString) -> String
+
+The text of the entry `key` of the credentials table.
+
+### Throws
+- `ArgumentError`: when the entry is missing, is not text, or is blank. The message names the entry, and never its value.
+"""
+function _credential_entry(credentials::Dict{String,Any}, key::String, path::AbstractString)::String
+
+    if (haskey(credentials, key) == false)
+        throw(ArgumentError("the credentials table in $(path) has no $(key) entry. " *
+            "Compare the file with config/credentials-template.toml."));
+    end
+
+    value = credentials[key];
+    if (isa(value, String) == false)
+        throw(ArgumentError("the $(key) entry in $(path) is not text. Put the value " *
+            "between the quotes on its line."));
+    end
+    if (isempty(strip(value)) == true)
+        throw(ArgumentError("the $(key) entry in $(path) is empty. Fill it in."));
+    end
+
+    return value;
+end
+
+"""
+    _token_expiry(jwt::String) -> Float64
+
+The time a JSON web token expires, in seconds since 1970: the `exp` claim of
+the token's middle part, which is base64url-encoded JSON.
+
+### Throws
+- `ArgumentError`: when the token has no middle part, or the middle part has no `exp` number.
+"""
+function _token_expiry(jwt::String)::Float64
+
+    parts = split(jwt, '.');
+    if (length(parts) < 2)
+        throw(ArgumentError("the token Bluesky sent has no claims"));
+    end
+
+    # base64url to base64, with the padding that base64url leaves out -
+    standard = replace(String(parts[2]), '-' => '+', '_' => '/');
+    padded = standard * repeat("=", mod(-length(standard), 4));
+    claims = JSON.parse(String(base64decode(padded)));
+
+    expiry = get(claims, "exp", nothing);
+    if (isa(expiry, Number) == false)
+        throw(ArgumentError("the token Bluesky sent has no expiry"));
+    end
+
+    return Float64(expiry);
+end
+
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
+
+# --- PUBLIC METHODS BELOW HERE -------------------------------------------------------------------------------- #
+"""
+    load_client(path::AbstractString = joinpath("config", "credentials.toml");
+        section::AbstractString = "Credentials") -> BlueskyClient
+
+Build a client that can sign in, from the credentials file. The file holds a
+table, `[Credentials]` by default, with three entries: `base_url`, the
+account's host, `handle`, and `app_password`. Copy
+`config/credentials-template.toml` to `config/credentials.toml` and fill it
+in; `config/credentials.toml` stays out of git.
+
+The function sends no request. The client signs in at the first call of a
+method that needs sign-in, and keeps the tokens in memory only.
+
+### Arguments
+- `path::AbstractString`: the credentials file.
+- `section::AbstractString`: the table of the file to read.
+
+### Returns
+- `BlueskyClient`: a client with the handle and the app password, and the default hosts and pacing.
+
+### Throws
+- `ArgumentError`: when the file is missing or cannot be read, when the table is missing, or when an entry is missing, not text, or blank. No message holds the app password.
+
+### Example
+```julia
+client = load_client();
+```
+"""
+function load_client(path::AbstractString = joinpath("config", "credentials.toml");
+    section::AbstractString = "Credentials")::BlueskyClient
+
+    credentials = _read_credentials(path, section);
+    base_url = _credential_entry(credentials, "base_url", path);
+    handle = _credential_entry(credentials, "handle", path);
+    app_password = _credential_entry(credentials, "app_password", path);
+
+    return BlueskyClient(account_base_url = base_url, handle = String(strip(handle)),
+        app_password = String(strip(app_password)));
+end
+
+# --- PUBLIC METHODS ABOVE HERE -------------------------------------------------------------------------------- #

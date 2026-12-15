@@ -16,4 +16,5 @@ using Test
     include("fixtures.jl")
     include("feed.jl")
     include("actor.jl")
+    include("session.jl")
 end

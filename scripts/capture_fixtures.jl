@@ -16,6 +16,9 @@
 # The script builds each request address itself, from the method name and the
 # parameters, so that the fixtures do not depend on the url(...) code they test.
 #
+# The script reads the handle and the app password from config/credentials.toml,
+# and prints neither.
+#
 #   julia --project=. --startup-file=no scripts/capture_fixtures.jl
 #   julia --project=. --startup-file=no scripts/capture_fixtures.jl app.bsky.feed.getAuthorFeed
 #
@@ -397,8 +400,9 @@ Capture every fixture, or the fixtures of the methods named on the command line.
 """
 function main()::Nothing
 
+    # the client reads config/credentials.toml, and signs in only for a method that needs sign-in -
     mkpath(FIXTURE_DIR);
-    client = BlueskyClient();
+    client = load_client();
     public = client.public_base_url;
 
     # the posts of one account, and the second page of those posts -
