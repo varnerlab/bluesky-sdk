@@ -380,11 +380,11 @@ end
 # ---------------------------------------------------------------- Running
 
 # Open the live connection and pass each message to `on_message`, until
-# `on_message` answers false. If nothing arrives for 30 seconds, the connection
-# is treated as lost.
+# `on_message` answers false. A connection that goes silent stays open: the
+# read timeout of HTTP.jl 1 closes a WebSocket that is still receiving, so
+# the connection is opened without one.
 function connect_feed(on_message, url)
-    HTTP.WebSockets.open(url; subprotocols = ["xrpc.v1.json"],
-                         read_idle_timeout = 30) do socket
+    HTTP.WebSockets.open(url; headers = ["Sec-WebSocket-Protocol" => "xrpc.v1.json"]) do socket
         while on_message(String(HTTP.WebSockets.receive(socket)))
         end
     end

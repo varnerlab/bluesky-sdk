@@ -29,8 +29,7 @@ end
 # Connect, then read messages until `seconds` have passed or `limit` messages
 # have arrived. `handle` is called with each message's text.
 function listen(handle, url; seconds, limit = typemax(Int))
-    HTTP.WebSockets.open(url; subprotocols = ["xrpc.v1.json"],
-                         read_idle_timeout = 30) do socket
+    HTTP.WebSockets.open(url; headers = ["Sec-WebSocket-Protocol" => "xrpc.v1.json"]) do socket
         started = time()
         count = 0
         while time() - started < seconds && count < limit
