@@ -497,3 +497,231 @@ function _release_lock!(lock::_RecorderLock)::Nothing
 
     return nothing;
 end
+
+# the collection of a post -
+const _POST_COLLECTION = "app.bsky.feed.post";
+
+"""
+    _SavedPosts
+
+What the recorder knows of the posts already saved, rebuilt at each start from
+the saved files, which are the only record.
+
+### Fields
+- `first_seq::Dict{String,Int64}`: for each post's address (`uri`), the lowest position (`seq`) saved for it in `matched/`, or `0` for a post that the gap filler saved in `backfill/`. A change of a post that matches no keyword is kept only at or after that position, so that a replay of an earlier change is not kept.
+- `changes::Set{String}`: the `change_id` of each saved change, to skip a repeat.
+- `damaged_lines::Int64`: the number of lines that could not be read.
+- `backfill_offsets::Dict{String,Int64}`: for each file of `backfill/`, the number of bytes already read.
+"""
+mutable struct _SavedPosts
+    first_seq::Dict{String,Int64}
+    changes::Set{String}
+    damaged_lines::Int64
+    backfill_offsets::Dict{String,Int64}
+end
+
+"""
+    _remember!(saved::_SavedPosts, uri::String, seq::Int64) -> Bool
+
+Keep the lowest position of the address `uri`. Returns whether the address was new.
+"""
+function _remember!(saved::_SavedPosts, uri::String, seq::Int64)::Bool
+
+    known = get(saved.first_seq, uri, nothing);
+    if (isnothing(known) == true)
+        saved.first_seq[uri] = seq;
+        return true;
+    end
+    if (seq < known)
+        saved.first_seq[uri] = seq;
+    end
+
+    return false;
+end
+
+"""
+    _jsonl_files(folder::AbstractString) -> Vector{String}
+
+The `.jsonl` files of `folder`, sorted, or none when the folder does not exist.
+"""
+function _jsonl_files(folder::AbstractString)::Vector{String}
+
+    files = String[];
+    if (isdir(folder) == false)
+        return files;
+    end
+    for name ∈ sort(readdir(folder))
+        if (endswith(name, ".jsonl") == true && isfile(joinpath(folder, name)) == true)
+            push!(files, joinpath(folder, name));
+        end
+    end
+
+    return files;
+end
+
+"""
+    _open_saved_posts(data_dir::AbstractString) -> _SavedPosts
+
+Read every line of `matched/*.jsonl`, keeping the lowest position of each
+address and the `change_id` of each change, then read `backfill/` with
+[`_read_backfill!`](@ref). A line without text `uri` and `change_id` is counted
+as damaged and left in place. A line without a whole-number `seq` keeps its
+address from position `0`.
+"""
+function _open_saved_posts(data_dir::AbstractString)::_SavedPosts
+
+    saved = _SavedPosts(Dict{String,Int64}(), Set{String}(), 0, Dict{String,Int64}());
+    for path ∈ _jsonl_files(joinpath(data_dir, "matched"))
+        for line ∈ eachline(path)
+            if (isempty(strip(line)) == true)
+                continue;
+            end
+            entry = nothing;
+            try
+                entry = JSON.parse(line);
+            catch
+                entry = nothing;
+            end
+            uri = _field(entry, "uri");
+            change = _field(entry, "change_id");
+            if (isa(uri, AbstractString) == false || isa(change, AbstractString) == false)
+                saved.damaged_lines += 1;
+                continue;
+            end
+            seq = _valid_seq(_field(entry, "seq"));
+            if (isnothing(seq) == true)
+                seq = Int64(0);
+            end
+            _remember!(saved, String(uri), seq);
+            push!(saved.changes, String(change));
+        end
+    end
+    _read_backfill!(saved, data_dir);
+
+    return saved;
+end
+
+"""
+    _read_backfill!(saved::_SavedPosts, data_dir::AbstractString) -> Int64
+
+Read the lines of `backfill/*.jsonl` added since the last read, up to the last
+newline of each file, and keep the address of each post from position `0`. A
+half-written last line is read once the gap filler finishes it. Returns the
+number of new addresses. Mutates `saved`.
+"""
+function _read_backfill!(saved::_SavedPosts, data_dir::AbstractString)::Int64
+
+    added = 0;
+    for path ∈ _jsonl_files(joinpath(data_dir, "backfill"))
+
+        # the bytes not read yet, up to the last newline -
+        offset = get(saved.backfill_offsets, path, 0);
+        size = filesize(path);
+        if (size < offset)
+            offset = 0;
+        end
+        if (size == offset)
+            continue;
+        end
+        io = open(path, "r");
+        fresh = UInt8[];
+        try
+            seek(io, offset);
+            fresh = read(io, size - offset);
+        finally
+            close(io);
+        end
+        last_newline = findlast(==(UInt8('\n')), fresh);
+        if (isnothing(last_newline) == true)
+            continue;
+        end
+
+        # the complete lines -
+        for line ∈ split(String(fresh[1:last_newline]), '\n')
+            if (isempty(strip(line)) == true)
+                continue;
+            end
+            entry = nothing;
+            try
+                entry = JSON.parse(line);
+            catch
+                entry = nothing;
+            end
+            uri = _field(entry, "uri");
+            if (isa(uri, AbstractString) == false)
+                saved.damaged_lines += 1;
+                continue;
+            end
+            if (_remember!(saved, String(uri), Int64(0)) == true)
+                added += 1;
+            end
+        end
+        saved.backfill_offsets[path] = offset + last_newline;
+    end
+
+    return added;
+end
+
+"""
+    _process_event!(saved::_SavedPosts, data_dir::AbstractString, filters::BlueskyFilters,
+        event::Dict{String,Any}, received_at::DateTime) -> Symbol
+
+Decide what to do with one commit, and save it when the recorder keeps it. A
+commit is kept when its record matches a keyword, or when its post was saved
+before, at or before the commit's position (an edit or a deletion of a saved
+post). A kept commit is added to `matched/posts-YYYY-MM-DD.jsonl`, by the UTC
+date of `received_at`.
+
+### Returns
+- `:saved`, `:duplicate` (the same change was saved before), `:not_matched`, or `:unrecognized` for a commit of a collection other than posts.
+"""
+function _process_event!(saved::_SavedPosts, data_dir::AbstractString, filters::BlueskyFilters,
+    event::Dict{String,Any}, received_at::DateTime)::Symbol
+
+    collection = event["collection"];
+    if (collection != _POST_COLLECTION)
+        return :unrecognized;
+    end
+
+    # a post's address stays the same when it is edited or deleted, so the
+    # operation and the version tell a repeat apart from a new change -
+    operation = event["operation"];
+    uri = "at://$(event["did"])/$(collection)/$(event["rkey"])";
+    change_id = "$(uri)|$(operation)|$(event["rev"])";
+    if ((change_id ∈ saved.changes) == true)
+        return :duplicate;
+    end
+
+    # a delete holds no record, so it matches nothing -
+    seq = Int64(event["seq"]);
+    record = get(event, "record", nothing);
+    matches = _find_matches(record, filters);
+    first_seq = get(saved.first_seq, uri, nothing);
+    keep = (isempty(matches.keywords) == false) || (isnothing(first_seq) == false && first_seq <= seq);
+    if (keep == false)
+        return :not_matched;
+    end
+
+    entry = (
+        received_at = _utc_text(received_at),
+        feed_time = get(event, "time", nothing),
+        witnessed_at = get(event, "witnessedAt", nothing),
+        created_at = _field(record, "createdAt"),
+        operation = operation,
+        uri = uri,
+        change_id = change_id,
+        seq = seq,
+        filter_version = filters.version,
+        matched_keywords = matches.keywords,
+        matched_in = matches.places,
+        event = event,
+    );
+    day = format(received_at, dateformat"yyyy-mm-dd");
+    _append_line(joinpath(data_dir, "matched", "posts-$(day).jsonl"), JSON.json(entry));
+
+    # remember the change only after its line is written -
+    _remember!(saved, uri, seq);
+    push!(saved.changes, change_id);
+
+    return :saved;
+end

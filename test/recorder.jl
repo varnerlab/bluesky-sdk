@@ -108,22 +108,19 @@ end
 
 @testset "what gets saved" begin
     dir = mktempdir()
-    store = R.open_store(dir, OLD_FILTERS)
-    handle(text) = R.handle_message!(store, text, NOON)[1]
+    saved = BlueskySDK._open_saved_posts(dir)
+    handle(event) = BlueskySDK._process_event!(saved, dir, FILTERS, event, NOON)
 
-    # Skipped events still report their operation (nothing is saved for these two).
-    @test R.handle_message!(store, message(1; rkey = "first", text = "lunch"), NOON)[5] == "create"
-    @test R.handle_message!(store, message(1; operation = "delete", rkey = "nothing"), NOON)[5] == "delete"
-    @test handle(message(1)) == :saved
-    @test handle(message(1)) == :duplicate
-    @test handle(message(2; rkey = "other", text = "lunch")) == :not_matched
+    @test handle(jetstream_event(1)) == :saved
+    @test handle(jetstream_event(1)) == :duplicate
+    @test handle(jetstream_event(2; rkey = "other", text = "lunch")) == :not_matched
     # An edit that no longer matches is still recorded for a saved post.
-    @test handle(message(3; operation = "update", text = "never mind")) == :saved
-    @test handle(message(4; operation = "delete")) == :saved
+    @test handle(jetstream_event(3; operation = "update", text = "never mind")) == :saved
+    @test handle(jetstream_event(4; operation = "delete")) == :saved
     # A delete or edit of a post we never saved.
-    @test handle(message(5; operation = "delete", rkey = "unknown")) == :not_matched
+    @test handle(jetstream_event(5; operation = "delete", rkey = "unknown")) == :not_matched
     # An edit that makes an unsaved post match.
-    @test handle(message(6; operation = "update", rkey = "late")) == :saved
+    @test handle(jetstream_event(6; operation = "update", rkey = "late")) == :saved
 
     entries = saved_entries(dir)
     @test [e["operation"] for e in entries] == ["create", "update", "delete", "update"]
@@ -133,11 +130,62 @@ end
     @test entries[1]["event"]["record"]["text"] == "NFL tonight"
     @test entries[3]["created_at"] === nothing
     @test isfile(joinpath(dir, "matched", "posts-2026-11-30.jsonl"))
+    @test collect(keys(entries[1])) ⊆ ["received_at", "feed_time", "witnessed_at", "created_at", "operation", "uri",
+        "change_id", "seq", "filter_version", "matched_keywords", "matched_in", "event"]
+    line = readlines(joinpath(dir, "matched", "posts-2026-11-30.jsonl"))[1]
+    @test first(findfirst("\"received_at\"", line)) < first(findfirst("\"feed_time\"", line)) <
+        first(findfirst("\"seq\"", line)) < first(findfirst("\"event\"", line))
 
     # After a restart, the saved files are read again.
-    again = R.open_store(dir, OLD_FILTERS)
-    @test R.handle_message!(again, message(1), NOON)[1] == :duplicate
-    @test R.handle_message!(again, message(7; operation = "delete", rkey = "late"), NOON)[1] == :saved
+    again = BlueskySDK._open_saved_posts(dir)
+    @test BlueskySDK._process_event!(again, dir, FILTERS, jetstream_event(1), NOON) == :duplicate
+    @test BlueskySDK._process_event!(again, dir, FILTERS, jetstream_event(7; operation = "delete", rkey = "late"), NOON) == :saved
+
+    # A commit of another collection is not a post.
+    other = jetstream_event(8; rkey = "like1")
+    other["collection"] = "app.bsky.feed.like"
+    @test handle(other) == :unrecognized
+end
+
+@testset "a replay keeps only changes from the first saved position on" begin
+    # a create that matched nothing, replayed after a restart, stays unsaved (Codex 8) -
+    dir = mktempdir()
+    saved = BlueskySDK._open_saved_posts(dir)
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, jetstream_event(11; rkey = "p8", text = "lunch"), NOON) == :not_matched
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, jetstream_event(12; rkey = "p8", operation = "update"), NOON) == :saved
+    again = BlueskySDK._open_saved_posts(dir)
+    @test BlueskySDK._process_event!(again, dir, FILTERS, jetstream_event(11; rkey = "p8", text = "lunch"), NOON) == :not_matched
+    @test [entry["seq"] for entry in saved_entries(dir)] == [12]
+end
+
+@testset "an edit and a deletion of a recovered post" begin
+    dir = mktempdir()
+    mkpath(joinpath(dir, "backfill"))
+    write(joinpath(dir, "backfill", "posts-2026-12-07.jsonl"),
+        JSON.json(Dict("source" => "search", "uri" => "at://did:plc:test/app.bsky.feed.post/found", "cid" => "c1")) * "\n")
+    saved = BlueskySDK._open_saved_posts(dir)
+    edit = jetstream_event(20; rkey = "found", operation = "update", text = "lunch")
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, edit, NOON) == :saved
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, jetstream_event(21; rkey = "found", operation = "delete"), NOON) == :saved
+    entries = saved_entries(dir)
+    @test [entry["operation"] for entry in entries] == ["update", "delete"]
+    @test all(entry -> isempty(entry["matched_keywords"]) && isempty(entry["matched_in"]), entries)
+end
+
+@testset "a line of the gap filler that is still being written" begin
+    # the address is taken only once its line is complete, and only once (Review Focus 2) -
+    dir = mktempdir()
+    mkpath(joinpath(dir, "backfill"))
+    path = joinpath(dir, "backfill", "posts-2026-12-07.jsonl")
+    line = JSON.json(Dict("source" => "search", "uri" => "at://did:plc:test/app.bsky.feed.post/half", "cid" => "c1"))
+    write(path, line[1:20])
+    saved = BlueskySDK._open_saved_posts(dir)
+    @test BlueskySDK._read_backfill!(saved, dir) == 0
+    @test haskey(saved.first_seq, "at://did:plc:test/app.bsky.feed.post/half") == false
+    open(io -> write(io, line[21:end] * "\n"), path, "a")
+    @test BlueskySDK._read_backfill!(saved, dir) == 1
+    @test saved.first_seq["at://did:plc:test/app.bsky.feed.post/half"] == 0
+    @test BlueskySDK._read_backfill!(saved, dir) == 0
 end
 
 @testset "messages we do not understand" begin
@@ -158,9 +206,9 @@ end
     mkpath(joinpath(dir, "matched"))
     path = joinpath(dir, "matched", "posts-2026-11-30.jsonl")
     write(path, "{\"uri\": \"at://half")
-    store = R.open_store(dir, OLD_FILTERS)
-    @test store.damaged_lines == 1
-    @test R.handle_message!(store, message(1), NOON)[1] == :saved
+    saved = BlueskySDK._open_saved_posts(dir)
+    @test saved.damaged_lines == 1
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, jetstream_event(1), NOON) == :saved
     lines = readlines(path)
     @test length(lines) == 2
     @test JSON.parse(lines[2])["seq"] == 1
