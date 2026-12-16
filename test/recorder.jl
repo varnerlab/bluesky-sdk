@@ -1,36 +1,10 @@
-# Tests for the Bluesky recorder. They use made-up messages and a pretend feed,
-# so they do not connect to Bluesky.
-#   julia --project=. test/runtests.jl
+# Tests of the recorder. They use made-up messages and the fake Jetstream server
+# of test/jetstream_server.jl, so they do not connect to Bluesky.
+#   julia --project=. --startup-file=no -e 'using Pkg; Pkg.test()'
 using Test, Dates, JSON
 
-# the old recorder lives in its own module until Task 7 of plan 2 deletes it, so
-# that its module name cannot clash with the BlueskyRecorder type of the package -
-module OldRecorder
-include(joinpath(@__DIR__, "..", "src", "BlueskyRecorder.jl"))
-end
-const R = OldRecorder.BlueskyRecorder
-
-const OLD_FILTERS = R.Filters([("nfl", " nfl "), ("federal reserve", " federal reserve ")], "testversion1")
 const FILTERS = BlueskyFilters([("nfl", " nfl "), ("federal reserve", " federal reserve ")], "testversion1", UInt8[])
 const NOON = DateTime(2026, 11, 30, 12, 0, 0)
-
-# Build a made-up feed event.
-function event(seq; operation = "create", rkey = "post1", rev = "rev$seq",
-               text = "NFL tonight", extra = Dict())
-    payload = Dict{String,Any}(
-        "\$type" => R.COMMIT_TYPE, "seq" => seq, "operation" => operation,
-        "did" => "did:plc:test", "collection" => R.POST_COLLECTION,
-        "rkey" => rkey, "rev" => rev,
-        "time" => "2026-11-30T12:00:00.000000Z",
-        "witnessedAt" => "2026-11-30T12:00:00.000000Z")
-    if operation != "delete"
-        payload["cid"] = "cid$seq"
-        payload["record"] = merge(Dict("text" => text, "createdAt" => "2026-11-30T11:59:59Z"), extra)
-    end
-    return payload
-end
-message(args...; kwargs...) =
-    JSON.json(Dict("\$type" => "message", "payload" => event(args...; kwargs...)))
 
 saved_entries(dir) = isdir(joinpath(dir, "matched")) ?
     [JSON.parse(line) for path in readdir(joinpath(dir, "matched"); join = true)
@@ -82,7 +56,7 @@ end
     # the version is the hash of the file's bytes, as the old recorder made it (Codex 14) -
     @test filters.source == read(path)
     @test filters.version == bytes2hex(BlueskySDK.SHA.sha256(filters.source))[1:12]
-    @test filters.version == R.load_filters(path).version
+    @test filters.version == "e0619c862379"     # the version that the old recorder gave this file
 
     write(path, "keywords = []\n")
     @test_throws BlueskyRecorderHalt BlueskySDK._load_filters(path)
@@ -189,16 +163,16 @@ end
 end
 
 @testset "messages we do not understand" begin
-    store = R.open_store(mktempdir(), OLD_FILTERS)
-    for text in ["not json", "[1, 2]", "{\"\$type\": \"error\", \"error\": \"TooOld\"}",
-                 message(1; operation = "mystery")]
-        result = R.handle_message!(store, text, NOON)
-        @test result[1] == :unrecognized
-        @test result[2] === nothing
-        @test result[5] === nothing
+    for text in ["not json", "[1, 2]", "{\"error\": \"TooOld\"}", jetstream_message(1; operation = "mystery")]
+        found = BlueskySDK._read_message(text)
+        @test found.kind == :unrecognized
+        @test found.seq === nothing
+        @test found.payload === nothing
+        @test isempty(found.note) == false
     end
-    @test occursin("error=TooOld",
-                   R.handle_message!(store, "{\"error\": \"TooOld\"}", NOON)[4])
+    found = BlueskySDK._read_message("{\"\$type\": \"error\", \"error\": \"TooOld\", \"message\": \"the cursor is too old\"}")
+    @test found.kind == :error
+    @test occursin("TooOld", found.note)
 end
 
 @testset "half-written line" begin
@@ -711,36 +685,6 @@ end
     crashed = run_recorder(root, Any[[jetstream_message(10)]])
     @test heartbeat(crashed.data_dir)["state"] == "crashed"
     @test occursin("Crashed", heartbeat(crashed.data_dir)["reason"])
-end
-
-@testset "main" begin
-    root = mktempdir()
-    mkpath(joinpath(root, "config"))
-    write(joinpath(root, "config", "filters.toml"), "keywords = [\"nfl\"]\n")
-    write(joinpath(root, "config", "settings.toml"),
-          "data_dir = \"out\"\nwarn_free_gb = 0\nstop_free_gb = 0\n")
-    data = joinpath(root, "out")
-
-    # A run of zero seconds starts, finds nothing to do and finishes.
-    @test R.main(root, ["0"]) == 0
-    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "finished"
-    @test !isfile(R.pid_path(data))
-
-    # A filter file with no keywords halts: exit code 0, so no restart loop.
-    write(joinpath(root, "config", "filters.toml"), "keywords = []\n")
-    @test R.main(root, ["0"]) == 0
-    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "halted"
-    @test !isfile(R.pid_path(data))
-
-    # An argument that is not a number is a crash: exit code 1.
-    @test R.main(root, ["soon"]) == 1
-
-    # A lock file naming a process that is not the recorder is stale, so this run proceeds.
-    write(joinpath(root, "config", "filters.toml"), "keywords = [\"nfl\"]\n")
-    write(R.pid_path(data), "99999999\n")
-    @test R.main(root, ["0"]) == 0
-    @test JSON.parse(read(R.heartbeat_path(data), String))["state"] == "finished"
-    @test !isfile(R.pid_path(data))
 end
 
 @testset "watchdog" begin

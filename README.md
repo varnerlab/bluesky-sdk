@@ -115,21 +115,21 @@ The packages are [HTTP.jl](https://github.com/JuliaWeb/HTTP.jl) and [JSON.jl](ht
 Needs an internet connection. No account or API key was needed in our November 30, 2026 check.
 
 ```
-julia --project=. bin/run.jl 120     # about 120 seconds
-julia --project=. bin/run.jl         # until you press Control+C
+julia --project=. --startup-file=no scripts/record.jl 120     # about 120 seconds
+julia --project=. --startup-file=no scripts/record.jl         # until you press Control+C
 ```
 
 A second copy halts if the first is still running. Control+C ends it immediately. The next run resumes from the last saved position, and repeats are skipped. The computer must stay awake to keep collecting.
 
 ## Running by itself (macOS)
 
-`bin/launchd.sh` sets up two background jobs for the logged-in user, using macOS's built-in launchd. Run it from anywhere, with `bash`:
+`scripts/launchd.sh` sets up two background jobs for the logged-in user, using macOS's built-in launchd. Run it from anywhere, with `bash`:
 
 ```
-bash bin/launchd.sh install     # create both jobs and start them
-bash bin/launchd.sh status      # are they loaded? then one health check
-bash bin/launchd.sh show        # print the job files without installing anything
-bash bin/launchd.sh uninstall   # stop and remove both jobs (saved data stays)
+bash scripts/launchd.sh install     # create both jobs and start them
+bash scripts/launchd.sh status      # are they loaded? then one health check
+bash scripts/launchd.sh show        # print the job files without installing anything
+bash scripts/launchd.sh uninstall   # stop and remove both jobs (saved data stays)
 ```
 
 | Job | What it does |
@@ -139,19 +139,19 @@ bash bin/launchd.sh uninstall   # stop and remove both jobs (saved data stays)
 
 Before installing:
 - Stop any copy you started by hand.
-- Run it by hand once for a short time first (`bin/run.jl 120`) to confirm that the packages and settings work.
+- Run it by hand once for a short time first (`scripts/record.jl 120`) to confirm that the packages and settings work.
 
 Things to know:
 - These are per-user jobs. They start **when the user logs in**, not at power-on. After a reboot, the Mac must log in (automatic login, or a person) before recording resumes.
 - Closing a laptop's lid, a full shutdown, or a power cut stops recording. Nothing alerts anyone when the whole Mac is off.
 - A notification only helps if someone sees that Mac's screen. The watchdog's text is also in `data/logs/watchdog.log`.
-- A **halted** recorder is not restarted. Read the reason in the watchdog output or `data/logs/recorder.log`, fix it, then run `bash bin/launchd.sh install` again.
+- A **halted** recorder is not restarted. Read the reason in the watchdog output or `data/logs/recorder.log`, fix it, then run `bash scripts/launchd.sh install` again.
 - **Stopping the job** with `uninstall` sends a termination signal. We have not checked whether Julia finishes cleanly on it. At most about 5 seconds of position progress can be lost, and the next start resumes from the saved position.
 
 ## Watchdog
 
 ```
-julia --project=. bin/watchdog.jl        # one check; exit code 0 means healthy
+julia --project=. --startup-file=no scripts/watchdog.jl        # one check; exit code 0 means healthy
 ```
 
 It reads `data/state/heartbeat.json` and reports as **unhealthy** when:
@@ -190,7 +190,7 @@ A network drop during a run has not been tested against the real feed, and these
 ## Connection check
 
 ```
-julia --project=. bin/check_feed.jl
+julia --project=. --startup-file=no scripts/check_feed.jl
 ```
 
 It listens briefly, tests resuming, and prints a summary without saving feed data. On November 30, 2026, one run of about 15 seconds on a Mac:
@@ -205,11 +205,11 @@ This short sample does not show typical traffic or delay. The 2.4 GB is download
 
 | File | Contents |
 |---|---|
-| `src/BlueskyRecorder.jl` | All recorder code |
-| `bin/run.jl` | Starts the recorder |
-| `bin/check_feed.jl` | Connection check |
-| `bin/watchdog.jl` | Health check that reads the heartbeat |
-| `bin/launchd.sh` | Installs the macOS background jobs |
+| `src/Recorder.jl` | The recorder |
+| `scripts/record.jl` | Starts the recorder |
+| `scripts/check_feed.jl` | Connection check |
+| `scripts/watchdog.jl` | Health check that reads the heartbeat |
+| `scripts/launchd.sh` | Installs the macOS background jobs |
 | `config/` | Filters and settings |
 | `test/runtests.jl` | Tests |
 | `docs/superpowers/plans/` | Plans for version 1 and version 2 |

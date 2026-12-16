@@ -14,6 +14,7 @@ using Test
     include("jetstream_server.jl")
     include("recorder.jl")
     include("stream.jl")
+    include("scripts.jl")
     include("client.jl")
     include("fixtures.jl")
     include("feed.jl")
