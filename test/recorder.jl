@@ -3,10 +3,15 @@
 #   julia --project=. test/runtests.jl
 using Test, Dates, JSON
 
+# the old recorder lives in its own module until Task 7 of plan 2 deletes it, so
+# that its module name cannot clash with the BlueskyRecorder type of the package -
+module OldRecorder
 include(joinpath(@__DIR__, "..", "src", "BlueskyRecorder.jl"))
-const R = BlueskyRecorder
+end
+const R = OldRecorder.BlueskyRecorder
 
-const FILTERS = R.Filters([("nfl", " nfl "), ("federal reserve", " federal reserve ")], "testversion1")
+const OLD_FILTERS = R.Filters([("nfl", " nfl "), ("federal reserve", " federal reserve ")], "testversion1")
+const FILTERS = BlueskyFilters([("nfl", " nfl "), ("federal reserve", " federal reserve ")], "testversion1", UInt8[])
 const NOON = DateTime(2026, 11, 30, 12, 0, 0)
 
 # Build a made-up feed event.
@@ -32,7 +37,7 @@ saved_entries(dir) = isdir(joinpath(dir, "matched")) ?
      for line in eachline(path)] : []
 
 @testset "matching" begin
-    found(record) = R.find_matches(record, FILTERS)
+    found(record) = BlueskySDK._find_matches(record, FILTERS)
     @test found(Dict("text" => "The #NFL!")).keywords == ["nfl"]
     @test found(Dict("text" => "Federal-Reserve meets")).keywords == ["federal reserve"]
     @test isempty(found(Dict("text" => "inflation report")).keywords)
@@ -42,24 +47,68 @@ saved_entries(dir) = isdir(joinpath(dir, "matched")) ?
     @test found(Dict("text" => "x", "embed" => Dict("media" => card))).places == ["link_title"]
     @test isempty(found(nothing).keywords)
     @test isempty(found(Dict("text" => 5, "embed" => "odd")).keywords)
+
+    # a tag facet is searched like a tag (Codex 19) -
+    facet = Dict("features" => [Dict("\$type" => "app.bsky.richtext.facet#tag", "tag" => "nfl")])
+    tagged = found(Dict("text" => "Football", "facets" => [facet]))
+    @test tagged.keywords == ["nfl"]
+    @test tagged.places == ["tags"]
+
+    # an accent written as a separate mark is the same letter (Codex 20) -
+    accents = BlueskyFilters([("café", " café "), ("cafe", " cafe ")], "testversion2", UInt8[])
+    @test BlueskySDK._find_matches(Dict("text" => "cafe\u0301 au lait"), accents).keywords == ["café"]
+    @test BlueskySDK._find_matches(Dict("text" => "Cafe au lait"), accents).keywords == ["cafe"]
+
+    # fields of unexpected types match nothing and do not throw (Review Focus 5) -
+    odd_records = [
+        Dict("text" => "x", "facets" => "x"),
+        Dict("text" => "x", "facets" => [Dict("features" => "y")]),
+        Dict("text" => "x", "facets" => [Dict("features" => [Dict("tag" => "nfl")])]),
+        Dict("text" => "x", "facets" => [Dict("features" => [Dict("\$type" => "app.bsky.richtext.facet#tag", "tag" => 5)])]),
+        Dict("text" => "x", "tags" => [5, nothing]),
+    ]
+    for record in odd_records
+        @test isempty(found(record).keywords)
+    end
 end
 
 @testset "filter file" begin
     path = joinpath(mktempdir(), "filters.toml")
     write(path, "keywords = [\"NFL\", \"  \"]\n")
-    filters = R.load_filters(path)
+    filters = BlueskySDK._load_filters(path)
     @test filters.keywords == [("NFL", " nfl ")]
     @test length(filters.version) == 12
+
+    # the version is the hash of the file's bytes, as the old recorder made it (Codex 14) -
+    @test filters.source == read(path)
+    @test filters.version == bytes2hex(BlueskySDK.SHA.sha256(filters.source))[1:12]
+    @test filters.version == R.load_filters(path).version
+
     write(path, "keywords = []\n")
-    @test_throws R.HaltRecorder R.load_filters(path)
-    @test_throws R.HaltRecorder R.load_filters(joinpath(dirname(path), "missing.toml"))
+    @test_throws BlueskyRecorderHalt BlueskySDK._load_filters(path)
+    @test_throws BlueskyRecorderHalt BlueskySDK._load_filters(joinpath(dirname(path), "missing.toml"))
     write(path, "keywords = [")
-    @test_throws R.HaltRecorder R.load_filters(path)
+    @test_throws BlueskyRecorderHalt BlueskySDK._load_filters(path)
+
+    # a key of the wrong type, or a key the recorder does not know (Codex 13) -
+    for (content, key) in [("keywords = \"nfl\"\n", "keywords"), ("keywords = [\"nfl\", 5]\n", "keywords"),
+                           ("keywords = [\"nfl\"]\nthemes = [\"x\"]\n", "themes")]
+        write(path, content)
+        halt = try
+            BlueskySDK._load_filters(path)
+            nothing
+        catch caught
+            caught
+        end
+        @test halt isa BlueskyRecorderHalt
+        @test occursin(key, halt.reason)
+        @test occursin(path, halt.reason)
+    end
 end
 
 @testset "what gets saved" begin
     dir = mktempdir()
-    store = R.open_store(dir, FILTERS)
+    store = R.open_store(dir, OLD_FILTERS)
     handle(text) = R.handle_message!(store, text, NOON)[1]
 
     # Skipped events still report their operation (nothing is saved for these two).
@@ -86,13 +135,13 @@ end
     @test isfile(joinpath(dir, "matched", "posts-2026-11-30.jsonl"))
 
     # After a restart, the saved files are read again.
-    again = R.open_store(dir, FILTERS)
+    again = R.open_store(dir, OLD_FILTERS)
     @test R.handle_message!(again, message(1), NOON)[1] == :duplicate
     @test R.handle_message!(again, message(7; operation = "delete", rkey = "late"), NOON)[1] == :saved
 end
 
 @testset "messages we do not understand" begin
-    store = R.open_store(mktempdir(), FILTERS)
+    store = R.open_store(mktempdir(), OLD_FILTERS)
     for text in ["not json", "[1, 2]", "{\"\$type\": \"error\", \"error\": \"TooOld\"}",
                  message(1; operation = "mystery")]
         result = R.handle_message!(store, text, NOON)
@@ -109,7 +158,7 @@ end
     mkpath(joinpath(dir, "matched"))
     path = joinpath(dir, "matched", "posts-2026-11-30.jsonl")
     write(path, "{\"uri\": \"at://half")
-    store = R.open_store(dir, FILTERS)
+    store = R.open_store(dir, OLD_FILTERS)
     @test store.damaged_lines == 1
     @test R.handle_message!(store, message(1), NOON)[1] == :saved
     lines = readlines(path)

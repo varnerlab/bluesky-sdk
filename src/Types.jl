@@ -342,6 +342,50 @@ function Base.showerror(io::IO, error::BlueskyError)
 end
 
 """
+    struct BlueskyRecorderHalt <: Exception
+
+The error that ends the recorder or the gap filler when starting again at once
+cannot help: a disk that is nearly full, a settings file or a filter file that
+cannot be used, a damaged position file, or another copy that already holds
+the data folder.
+
+A person has to fix the cause of every halt but one. A data folder that another
+copy holds is free again when that copy ends, so the halt for a held data folder
+has `retry` set to `true`.
+
+The script `scripts/record.jl` ends with the exit code `0` after a halt that a
+person has to fix, so that launchd does not start the recorder again. After a
+halt with `retry`, the script ends with the exit code `75`, and launchd starts
+the recorder again.
+
+### Fields
+- `reason::String`: what stopped the recorder, and what to fix.
+- `retry::Bool`: whether a later start can work with nothing fixed.
+"""
+struct BlueskyRecorderHalt <: Exception
+    reason::String
+    retry::Bool
+end
+
+"""
+    BlueskyRecorderHalt(reason::AbstractString) -> BlueskyRecorderHalt
+
+A halt that a person has to fix: the `retry` field is `false`.
+"""
+function BlueskyRecorderHalt(reason::AbstractString)::BlueskyRecorderHalt
+    return BlueskyRecorderHalt(String(reason), false);
+end
+
+"""
+    Base.showerror(io::IO, halt::BlueskyRecorderHalt)
+
+Print the reason of the halt.
+"""
+function Base.showerror(io::IO, halt::BlueskyRecorderHalt)
+    print(io, halt.reason);
+end
+
+"""
     Base.show(io::IO, session::BlueskySession)
 
 Print a [`BlueskySession`](@ref) on one line: the handle, the DID, and the time
