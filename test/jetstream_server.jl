@@ -227,7 +227,9 @@ end
     hold_lock(data_dir::String; name::String = "recorder") -> Base.Process
 
 Start a Julia subprocess that claims the lock `name` of `data_dir` and sleeps.
-Returns once the subprocess holds the lock. Stop it with `kill(process); wait(process)`.
+Returns once the subprocess holds the lock. Stop it with `kill(process, Base.SIGKILL); wait(process)`:
+a SIGTERM that arrives while Julia still compiles the rest of the command can leave
+the subprocess stuck in its exit, and `wait` would then never return.
 """
 function hold_lock(data_dir::String; name::String = "recorder")::Base.Process
 

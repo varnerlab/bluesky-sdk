@@ -24,4 +24,5 @@ using Test
     include("graph.jl")
     include("atproto.jl")
     include("operations.jl")
+    include("backfill.jl")
 end

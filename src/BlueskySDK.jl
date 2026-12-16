@@ -60,6 +60,7 @@ module BlueskySDK
     include("Storage.jl")    # the recorder's files, written safely, and the lock of its data folder
     include("Watchdog.jl")   # the recorder's heartbeat
     include("Recorder.jl")   # the recorder: BlueskyRecorder, connect_recorder, record!, and stop!
+    include("Backfill.jl")   # the gap filler: backfill! and backfill_gaps!
 
     # ---------------------------------------------------------------------
     # what do we export?
@@ -78,7 +79,7 @@ module BlueskySDK
 
     # the recorder and the gap filler -
     export BlueskyFilters, BlueskyRecorderHalt, BlueskyRecorderSettings, BlueskyRecorder
-    export connect_recorder, record!, check_recorder
+    export connect_recorder, record!, check_recorder, backfill!, backfill_gaps!
 
     # the handlers, and the columns of their tables -
     export process_posts_response_dataframe, process_feed_response_dataframe

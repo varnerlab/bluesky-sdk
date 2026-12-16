@@ -645,7 +645,7 @@ end
         other = BlueskySDK._claim_lock!(dir; name = "backfill")
         BlueskySDK._release_lock!(other)
     finally
-        kill(holder)
+        kill(holder, Base.SIGKILL)
         wait(holder)
     end
 

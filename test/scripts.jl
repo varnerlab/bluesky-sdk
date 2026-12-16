@@ -237,7 +237,7 @@ end
         @test code == 75
         @test read(BlueskySDK._heartbeat_path(held_data), String) == before
     finally
-        kill(holder)
+        kill(holder, Base.SIGKILL)
         wait(holder)
     end
 
