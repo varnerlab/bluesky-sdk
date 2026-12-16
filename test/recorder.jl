@@ -743,21 +743,16 @@ end
     @test !isfile(R.pid_path(data))
 end
 
-# The watchdog is a script, so load it as a module of its own.
-module WatchdogForTests
-    include(joinpath(@__DIR__, "..", "bin", "watchdog.jl"))
-end
-
 @testset "watchdog" begin
-    W = WatchdogForTests
     dir = mktempdir()
     now_unix = 1_000_000.0
+    write_beat(text) = BlueskySDK._write_atomic(BlueskySDK._heartbeat_path(dir), text)
     beat(fields...) = begin
-        R.write_atomic(R.heartbeat_path(dir), JSON.json(Dict{String,Any}(fields...)) * "\n")
-        W.check(dir; now_unix = now_unix)
+        write_beat(JSON.json(Dict{String,Any}(fields...)) * "\n")
+        check_recorder(dir; now_unix = now_unix)
     end
 
-    @test !W.check(dir; now_unix = now_unix)[1]     # no heartbeat file yet
+    @test !check_recorder(dir; now_unix = now_unix)[1]     # no heartbeat file yet
 
     @test beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1)[1]
     @test !beat("state" => "connected", "unix" => now_unix - 500, "last_event_unix" => now_unix - 500)[1]
@@ -777,7 +772,55 @@ end
     @test any(line -> occursin("Disk is full.", line), lines)
 
     # Warnings from the log are shown.
-    R.append_line(joinpath(dir, "logs", "recorder.log"), "2026-12-07T10:00:00.000Z WARN Possible gap: test")
+    BlueskySDK._append_line(joinpath(dir, "logs", "recorder.log"), "2026-12-07T10:00:00.000Z WARN Possible gap: test")
     _, lines = beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1)
     @test any(line -> occursin("Possible gap: test", line), lines)
+
+    # Codex 11: the position has not moved for 900 seconds, while messages still arrive -
+    healthy, lines = beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1,
+        "last_advance_unix" => now_unix - 900)
+    @test healthy == false
+    @test any(line -> occursin("position", line), lines)
+    @test beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1,
+        "last_advance_unix" => now_unix - 2)[1]
+    # a run whose position never moved, for longer than the limit -
+    @test !beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1,
+        "last_advance_unix" => nothing, "uptime_seconds" => 1000.0)[1]
+
+    # Codex 21: a heartbeat that the recorder never writes -
+    healthy, lines = beat("state" => "bogus", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1)
+    @test healthy == false
+    @test any(line -> occursin("bogus", line), lines)
+    healthy, lines = beat("state" => "connected", "unix" => "x", "last_event_unix" => now_unix - 1)
+    @test healthy == false
+    @test any(line -> occursin("unix", line), lines)
+    write_beat("[1, 2, 3]\n")
+    healthy, lines = check_recorder(dir; now_unix = now_unix)
+    @test healthy == false
+    @test any(line -> occursin("JSON object", line), lines)
+    write_beat("{not json\n")
+    @test check_recorder(dir; now_unix = now_unix)[1] == false
+
+    # Review Focus 1: a heartbeat of the old recorder, with no last_advance_unix -
+    @test !beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 900, "pid" => 99999999)[1]
+    @test beat("state" => "connected", "unix" => now_unix - 5, "last_event_unix" => now_unix - 1, "pid" => 99999999)[1]
+end
+
+@testset "the health check reads only the end of the log" begin
+    # Codex 24 -
+    dir = mktempdir()
+    mkpath(joinpath(dir, "logs"))
+    path = joinpath(dir, "logs", "recorder.log")
+    open(path, "w") do io
+        println(io, "2026-12-07T10:00:00.000Z WARN Early warning")
+        filler = "2026-12-07T10:00:01.000Z INFO " * "x"^90
+        while (position(io) < 1_000_000)
+            println(io, filler)
+        end
+        println(io, "2026-12-07T11:00:00.000Z WARN Late warning")
+    end
+    @test filesize(path) > 1_000_000
+    found = BlueskySDK._recent_problems(dir)
+    @test any(line -> occursin("Late warning", line), found)
+    @test !any(line -> occursin("Early warning", line), found)
 end

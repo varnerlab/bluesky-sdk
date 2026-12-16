@@ -78,7 +78,7 @@ module BlueskySDK
 
     # the recorder and the gap filler -
     export BlueskyFilters, BlueskyRecorderHalt, BlueskyRecorderSettings, BlueskyRecorder
-    export connect_recorder, record!
+    export connect_recorder, record!, check_recorder
 
     # the handlers, and the columns of their tables -
     export process_posts_response_dataframe, process_feed_response_dataframe
