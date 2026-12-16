@@ -10,8 +10,10 @@
 using Test
 
 @testset "BlueskySDK" begin
-    include("recorder.jl")
     include("server.jl")
+    include("jetstream_server.jl")
+    include("recorder.jl")
+    include("stream.jl")
     include("client.jl")
     include("fixtures.jl")
     include("feed.jl")

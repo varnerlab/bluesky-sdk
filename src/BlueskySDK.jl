@@ -53,6 +53,7 @@ module BlueskySDK
     include("factory/Sync.jl")
     include("Handler.jl")    # the functions that turn an answer into a table
     include("Network.jl")    # the paced HTTP calls, with retries, api(...), download(...), and resolve_pds(...)
+    include("Streaming.jl")  # the live feed: BlueskyStream, its callbacks, start!, and stop!
 
     # ---------------------------------------------------------------------
     # what do we export?
@@ -64,6 +65,10 @@ module BlueskySDK
     # the verbs. build makes a model, url gives its address, api reads it. The
     # verb download(...) extends Base.download, so it needs no export -
     export build, url, api, resolve_pds
+
+    # the live feed -
+    export BlueskyStream, connect_stream, start!, stop!, isrunning
+    export on_commit, on_identity, on_account, on_info, on_unrecognized, on_gap, on_connect, on_disconnect
 
     # the handlers, and the columns of their tables -
     export process_posts_response_dataframe, process_feed_response_dataframe
