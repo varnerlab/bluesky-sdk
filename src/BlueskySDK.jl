@@ -34,6 +34,8 @@ module BlueskySDK
     import Base64: base64decode # read the expiry of a token
     import Dates: DateTime, unix2datetime # the time stamps of the records, and the expiry of a session
     import Dates: Hour, Minute # the offset from UTC of a time stamp
+    import Dates: now, UTC, format, @dateformat_str # the recorder: the times in its files
+    import FileWatching: Pidfile # the lock of the recorder's data folder
     import DataFrames: DataFrame, metadata, metadata! # tables for the answers
     import SHA # the hash that keeps a long file name of download(...) apart from another
 
@@ -55,6 +57,7 @@ module BlueskySDK
     include("Network.jl")    # the paced HTTP calls, with retries, api(...), download(...), and resolve_pds(...)
     include("Streaming.jl")  # the live feed: BlueskyStream, its callbacks, start!, and stop!
     include("Filter.jl")     # the recorder's keywords, and the matching of one post
+    include("Storage.jl")    # the recorder's files, written safely, and the lock of its data folder
 
     # ---------------------------------------------------------------------
     # what do we export?

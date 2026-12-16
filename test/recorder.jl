@@ -168,13 +168,99 @@ end
 
 @testset "saved position" begin
     dir = mktempdir()
-    @test R.load_position(dir) === nothing
-    R.save_position(dir, 123)
-    @test R.load_position(dir) == 123
-    @test !occursin("cursor=", R.feed_url(nothing))
-    @test endswith(R.feed_url(123), "&cursor=123")
-    write(R.position_path(dir), "oops")
-    @test_throws R.HaltRecorder R.load_position(dir)
+    @test BlueskySDK._load_position(dir) === nothing
+    BlueskySDK._save_position!(dir, 123)
+    @test BlueskySDK._load_position(dir) == 123
+    write(BlueskySDK._position_path(dir), "oops")
+    @test_throws BlueskyRecorderHalt BlueskySDK._load_position(dir)
+
+    # a position must be a whole number of 0 or more (Codex 3) -
+    for text in ["true\n", "-5\n", "12x\n"]
+        write(BlueskySDK._position_path(dir), text)
+        halt = try
+            BlueskySDK._load_position(dir)
+            nothing
+        catch caught
+            caught
+        end
+        @test halt isa BlueskyRecorderHalt
+        @test occursin(joinpath("state", "position.txt"), halt.reason)
+    end
+
+    # a directory where the position belongs is left alone (Codex 5) -
+    blocked = mktempdir()
+    mkpath(joinpath(blocked, "state", "position.txt"))
+    write(joinpath(blocked, "state", "position.txt", "keep.txt"), "keep")
+    @test_throws BlueskyRecorderHalt BlueskySDK._save_position!(blocked, 5)
+    @test_throws BlueskyRecorderHalt BlueskySDK._load_position(blocked)
+    @test read(joinpath(blocked, "state", "position.txt", "keep.txt"), String) == "keep"
+
+    # a replacement leaves no temporary file, and a failed one keeps the old position (Codex 5) -
+    fresh = mktempdir()
+    BlueskySDK._save_position!(fresh, 77)
+    BlueskySDK._save_position!(fresh, 78)
+    @test read(BlueskySDK._position_path(fresh), String) == "78\n"
+    @test readdir(joinpath(fresh, "state")) == ["position.txt"]
+    if (Sys.iswindows() == false)
+        chmod(joinpath(fresh, "state"), 0o555)
+        try
+            @test_throws Exception BlueskySDK._save_position!(fresh, 79)
+        finally
+            chmod(joinpath(fresh, "state"), 0o755)
+        end
+        @test read(BlueskySDK._position_path(fresh), String) == "78\n"
+    end
+end
+
+@testset "a short write keeps the old file" begin
+    # the write count is checked before the rename (Codex 14) -
+    if (Sys.iswindows() == false)
+        dir = mktempdir()
+        path = joinpath(dir, "archive.toml")
+        write(path, "old")
+        code = "using BlueskySDK; println(\"loaded\"); flush(stdout); " *
+            "try; BlueskySDK._write_atomic(ARGS[1], zeros(UInt8, 200_000)); println(\"wrote\"); " *
+            "catch e; println(\"failed\"); end"
+        command = `bash -c "trap '' XFSZ; ulimit -f 64 && exec \"\$@\"" bash $(package_julia()) -e $(code) $(path)`
+        output = read(ignorestatus(command), String)
+        @test occursin("loaded", output)
+        @test read(path, String) == "old"
+    end
+
+    # the filter archive is written from the filter file's bytes -
+    dir = mktempdir()
+    filters = BlueskyFilters([("nfl", " nfl ")], "abcdef123456", Vector{UInt8}("keywords = [\"nfl\"]\n"))
+    BlueskySDK._save_filters_copy!(dir, filters)
+    archive = joinpath(dir, "filters", "abcdef123456.toml")
+    @test read(archive) == filters.source
+    write(archive, "damaged")
+    BlueskySDK._save_filters_copy!(dir, filters)
+    @test read(archive) == filters.source
+    blocked = mktempdir()
+    mkpath(joinpath(blocked, "filters", "abcdef123456.toml"))
+    @test_throws BlueskyRecorderHalt BlueskySDK._save_filters_copy!(blocked, filters)
+end
+
+@testset "the pending start and the messages not understood" begin
+    # the position of the first event, kept until the first checkpoint (Codex 6) -
+    dir = mktempdir()
+    @test BlueskySDK._load_pending_start(dir) === nothing
+    BlueskySDK._save_pending_start!(dir, 10)
+    @test BlueskySDK._load_pending_start(dir) == 10
+    @test read(joinpath(dir, "state", "pending_start.txt"), String) == "10\n"
+    BlueskySDK._clear_pending_start!(dir)
+    @test BlueskySDK._load_pending_start(dir) === nothing
+
+    # a message not understood is kept as received (Codex 2) -
+    BlueskySDK._save_unrecognized!(dir, "{\"odd\": 1}", "the payload has an unknown type", NOON)
+    lines = readlines(joinpath(dir, "unrecognized", "messages-2026-11-30.jsonl"))
+    @test length(lines) == 1
+    entry = JSON.parse(lines[1])
+    @test entry["message"] == "{\"odd\": 1}"
+    @test entry["note"] == "the payload has an unknown type"
+    @test entry["received_at"] == "2026-11-30T12:00:00.000Z"
+    @test first(findfirst("\"received_at\"", lines[1])) < first(findfirst("\"note\"", lines[1])) <
+        first(findfirst("\"message\"", lines[1]))
 end
 
 @testset "disk space" begin
@@ -311,26 +397,38 @@ end
 end
 
 @testset "only one copy at a time" begin
+    # the lock is held by the operating system, so a second claim fails at once (Codex 1) -
     dir = mktempdir()
-    R.claim_lock!(dir)
-    @test read(R.pid_path(dir), String) == "$(getpid())\n"
-    # This process is not "another copy".
-    R.claim_lock!(dir)
-    write(R.pid_path(dir), "999999\n")
-    @test_throws R.HaltRecorder R.claim_lock!(dir; is_running = pid -> true)
-    @test read(R.pid_path(dir), String) == "999999\n"
-    # A stale file left by a crashed copy is replaced.
-    R.claim_lock!(dir; is_running = pid -> false)
-    @test read(R.pid_path(dir), String) == "$(getpid())\n"
-    R.release_lock!(dir)
-    @test !isfile(R.pid_path(dir))
-    # Releasing leaves another copy's file alone.
-    write(R.pid_path(dir), "999999\n")
-    R.release_lock!(dir)
-    @test isfile(R.pid_path(dir))
-    # The real check: neither this test process nor a missing process is the recorder.
-    @test !R.recorder_running(getpid())
-    @test !R.recorder_running(99999999)
+    holder = hold_lock(dir)
+    try
+        halt = try
+            BlueskySDK._claim_lock!(dir)
+            nothing
+        catch caught
+            caught
+        end
+        @test halt isa BlueskyRecorderHalt
+        @test halt.retry == true
+        @test occursin(string(getpid(holder)), halt.reason)
+
+        # the gap filler has its own lock -
+        other = BlueskySDK._claim_lock!(dir; name = "backfill")
+        BlueskySDK._release_lock!(other)
+    finally
+        kill(holder)
+        wait(holder)
+    end
+
+    # a lock whose process ended is free -
+    lock = BlueskySDK._claim_lock!(dir)
+    @test isfile(joinpath(dir, "state", "recorder.pid"))
+    BlueskySDK._release_lock!(lock)
+    @test isfile(joinpath(dir, "state", "recorder.pid")) == false
+
+    # the lock file of the old recorder, naming a process that ended, does not stop a claim -
+    write(joinpath(dir, "state", "recorder.pid"), "99999999\n")
+    lock = BlueskySDK._claim_lock!(dir)
+    BlueskySDK._release_lock!(lock)
 end
 
 @testset "ending a run" begin

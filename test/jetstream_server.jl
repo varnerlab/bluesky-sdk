@@ -210,3 +210,34 @@ function wait_until(condition::Function; seconds = 10.0)::Bool
 
     return condition();
 end
+
+"""
+    package_julia() -> Cmd
+
+The command that starts a Julia subprocess with the flags and the project of
+this test process, so that the subprocess loads the compiled package and
+compiles nothing.
+"""
+function package_julia()::Cmd
+
+    return `$(Base.julia_cmd()) --project=$(Base.active_project()) --startup-file=no`;
+end
+
+"""
+    hold_lock(data_dir::String; name::String = "recorder") -> Base.Process
+
+Start a Julia subprocess that claims the lock `name` of `data_dir` and sleeps.
+Returns once the subprocess holds the lock. Stop it with `kill(process); wait(process)`.
+"""
+function hold_lock(data_dir::String; name::String = "recorder")::Base.Process
+
+    code = "using BlueskySDK; held = BlueskySDK._claim_lock!(ARGS[1]; name = ARGS[2]); " *
+        "println(\"held\"); flush(stdout); sleep(120)";
+    process = open(`$(package_julia()) -e $(code) $(data_dir) $(name)`, "r");
+    line = readline(process);
+    if (line != "held")
+        error("the subprocess did not take the lock: $(repr(line))");
+    end
+
+    return process;
+end
