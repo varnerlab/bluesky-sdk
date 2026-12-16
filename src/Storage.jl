@@ -381,6 +381,22 @@ function _lock_holder(path::AbstractString)::Tuple{Int,Bool}
 end
 
 """
+    _names_a_computer(path::AbstractString) -> Bool
+
+Whether the lock file `path` holds a computer name after the process id, as a
+lock file of this version does. The lock file of the old recorder holds the
+process id alone. A file that cannot be read gives `false`.
+"""
+function _names_a_computer(path::AbstractString)::Bool
+
+    try
+        return length(split(strip(read(path, String)))) >= 2;
+    catch
+        return false;
+    end
+end
+
+"""
     _try_guard(guard::Base.Filesystem.File) -> Bool
 
 Lock the open file without waiting. Returns `false` when another process holds
@@ -440,9 +456,11 @@ end
 Lock the data folder for this process: lock `state/<name>.lock` with the
 operating system, then write `state/<name>.pid`, which names this process. The
 recorder uses the name `"recorder"`, and the gap filler `"backfill"`, so that the
-two can run at once. A `state/<name>.pid` that names a running process also
-keeps the folder, which honors a recorder of an earlier version, whose lock
-was that file alone.
+two can run at once. A `state/<name>.pid` of the old recorder, which holds a
+process id alone, also keeps the folder while that process runs, because the old
+recorder's lock was that file alone. A `state/<name>.pid` of this version is
+removed once the lock of the operating system is held, also when it holds
+another computer name.
 
 ### Throws
 - `BlueskyRecorderHalt`: with `retry` set to `true`, when another process holds the folder.
@@ -460,11 +478,14 @@ function _claim_lock!(data_dir::AbstractString; name::String = "recorder")::_Rec
             throw(_held_folder(data_dir, pid, name));
         end
 
-        # a lock file of an earlier version still keeps out a running owner -
+        # a lock file of an earlier version, which holds a process id alone, still
+        # keeps out a running owner. A lock file of this version, which also holds
+        # a computer name, names a process that no longer holds the lock of the
+        # operating system, whatever the name -
         marker = Pidfile.trymkpidlock(path);
         if (marker === false)
             pid, alive = _lock_holder(path);
-            if (alive == true)
+            if (alive == true && _names_a_computer(path) == false)
                 throw(_held_folder(data_dir, pid, name));
             end
             rm(path; force = true);
@@ -500,6 +521,9 @@ end
 
 # the collection of a post -
 const _POST_COLLECTION = "app.bsky.feed.post";
+
+# the lines read between two yields, so that the heartbeat task runs while a large folder is read -
+const _LINES_BETWEEN_YIELDS = 1000;
 
 """
     _SavedPosts
@@ -571,8 +595,15 @@ address from position `0`.
 function _open_saved_posts(data_dir::AbstractString)::_SavedPosts
 
     saved = _SavedPosts(Dict{String,Int64}(), Set{String}(), 0, Dict{String,Int64}());
+    count = 0;
     for path ∈ _jsonl_files(joinpath(data_dir, "matched"))
         for line ∈ eachline(path)
+
+            # let the heartbeat task run while a large folder is read -
+            count += 1;
+            if (count % _LINES_BETWEEN_YIELDS == 0)
+                yield();
+            end
             if (isempty(strip(line)) == true)
                 continue;
             end
@@ -637,7 +668,12 @@ function _read_backfill!(saved::_SavedPosts, data_dir::AbstractString)::Int64
         end
 
         # the complete lines -
+        count = 0;
         for line ∈ split(String(fresh[1:last_newline]), '\n')
+            count += 1;
+            if (count % _LINES_BETWEEN_YIELDS == 0)
+                yield();
+            end
             if (isempty(strip(line)) == true)
                 continue;
             end
@@ -669,8 +705,10 @@ end
 Decide what to do with one commit, and save it when the recorder keeps it. A
 commit is kept when its record matches a keyword, or when its post was saved
 before, at or before the commit's position (an edit or a deletion of a saved
-post). A kept commit is added to `matched/posts-YYYY-MM-DD.jsonl`, by the UTC
-date of `received_at`.
+post). Before an edit or a deletion of a post that is not known is passed over,
+`backfill/` is read again with [`_read_backfill!`](@ref), because the gap filler
+may have saved the post since the last read. A kept commit is added to
+`matched/posts-YYYY-MM-DD.jsonl`, by the UTC date of `received_at`.
 
 ### Returns
 - `:saved`, `:duplicate` (the same change was saved before), `:not_matched`, or `:unrecognized` for a commit of a collection other than posts.
@@ -697,6 +735,13 @@ function _process_event!(saved::_SavedPosts, data_dir::AbstractString, filters::
     record = get(event, "record", nothing);
     matches = _find_matches(record, filters);
     first_seq = get(saved.first_seq, uri, nothing);
+
+    # an edit or a deletion of a post that the gap filler saved since the last
+    # read of backfill/ would otherwise be passed over for good -
+    if (isempty(matches.keywords) == true && isnothing(first_seq) == true && operation != "create")
+        _read_backfill!(saved, data_dir);
+        first_seq = get(saved.first_seq, uri, nothing);
+    end
     keep = (isempty(matches.keywords) == false) || (isnothing(first_seq) == false && first_seq <= seq);
     if (keep == false)
         return :not_matched;

@@ -359,3 +359,123 @@ end
         @test occursin("julia --project=. --startup-file=no scripts/backfill.jl", text)
     end
 end
+
+# the findings of the Codex review of 2026-12-16 (docs/superpowers/reviews/2026-12-16-codex-review-recorder.md) -
+
+"""
+    gap_line(last_collection, next_feed_time) -> Dict{String,Any}
+
+A gap of `state/gaps.jsonl` from `last_collection` to `next_feed_time`.
+"""
+gap_line(last_collection, next_feed_time) = Dict{String,Any}("recorded_at" => next_feed_time,
+    "reason" => "possible gap", "last_position" => 10, "last_collection" => last_collection,
+    "next_position" => 500, "next_feed_time" => next_feed_time)
+
+@testset "an hour that has not ended is searched but not recorded as filled" begin
+    # finding 5 -
+    recorder = filler()
+    dir = recorder.settings.data_dir
+    recorder.clock = () -> DateTime(2026, 12, 7, 6, 20)
+    BlueskySDK._note_gap!(dir, gap_line("2026-12-07T05:30:00.000Z", "2026-12-07T06:15:00.000000Z"))
+    fake = search_server(query -> search_page([post_view("A")]))
+    try
+        lines = output_of(() -> backfill_gaps!(recorder, fake.client))[1]
+        @test [line["window_start"] for line in lines] == ["2026-12-07T05:00:00.000Z"]
+        @test length(fake.requests) == 2
+
+        # once the hour has ended, a later gap inside the hour is searched -
+        recorder.clock = () -> DateTime(2026, 12, 7, 7, 30)
+        BlueskySDK._note_gap!(dir, gap_line("2026-12-07T06:45:00.000Z", "2026-12-07T06:50:00.000000Z"))
+        lines = output_of(() -> backfill_gaps!(recorder, fake.client))[1]
+        @test [line["window_start"] for line in lines] == ["2026-12-07T06:00:00.000Z"]
+        @test length(fake.requests) == 3
+    finally
+        close(fake.server)
+    end
+end
+
+@testset "a post that the live feed saves during a search is not saved again" begin
+    # finding 6: the recorder saves the post while the search runs -
+    recorder = filler()
+    dir = recorder.settings.data_dir
+    uri = "at://did:plc:test/app.bsky.feed.post/L"
+    answer = function (query)
+        BlueskySDK._append_line(joinpath(dir, "matched", "posts-2026-12-07.jsonl"), JSON.json(Dict("uri" => uri,
+            "operation" => "create", "change_id" => "$(uri)|create|r1", "seq" => 5)))
+        return search_page([post_view("L")])
+    end
+    fake = search_server(answer)
+    try
+        output_of(() -> backfill!(recorder, fake.client; start = WINDOW_START, stop = WINDOW_STOP))
+        @test isempty(jsonl(joinpath(dir, "backfill", "posts-2026-12-07.jsonl")))
+    finally
+        close(fake.server)
+    end
+end
+
+@testset "a line that a crash left without its line break is not saved twice" begin
+    # finding 7 -
+    recorder = filler()
+    dir = recorder.settings.data_dir
+    fake = search_server(query -> search_page([post_view("A")]))
+    try
+        output_of(() -> backfill!(recorder, fake.client; start = WINDOW_START, stop = WINDOW_STOP))
+        path = joinpath(dir, "backfill", "posts-2026-12-07.jsonl")
+        write(path, chopsuffix(read(path, String), "\n"))
+        rm(joinpath(dir, "state", "backfill.jsonl"))
+        output_of(() -> backfill!(recorder, fake.client; start = WINDOW_START, stop = WINDOW_STOP))
+        @test length(jsonl(path)) == 1
+        @test endswith(read(path, String), "\n")
+    finally
+        close(fake.server)
+    end
+end
+
+@testset "a search answer without posts, and a cursor that comes back, end the run" begin
+    # finding 8 -
+    recorder = filler()
+    dir = recorder.settings.data_dir
+    run_of(fake) = try
+        output_of(() -> backfill!(recorder, fake.client; start = WINDOW_START, stop = WINDOW_STOP))
+        nothing
+    catch caught
+        caught
+    end
+
+    fake = search_server(query -> (200, JSON.json(Dict("error" => "Oops"))))
+    try
+        @test run_of(fake) isa ErrorException
+        @test isempty(jsonl(joinpath(dir, "state", "backfill.jsonl")))
+    finally
+        close(fake.server)
+    end
+
+    # the cursors A, then B, then A again -
+    next_cursor = Dict("" => "A", "A" => "B", "B" => "A")
+    answer = query -> search_page([post_view("P" * get(query, "cursor", ""))]; cursor = next_cursor[get(query, "cursor", "")])
+    fake = search_server(answer)
+    try
+        failure = run_of(fake)
+        @test failure isa ErrorException
+        @test occursin("cursor", failure.msg)
+        @test length(fake.requests) == 3
+        @test isempty(jsonl(joinpath(dir, "state", "backfill.jsonl")))
+    finally
+        close(fake.server)
+    end
+end
+
+@testset "the gap filler reads the saved files only when an hour needs a search" begin
+    # finding 17: a file that cannot be read shows whether matched/ was read -
+    recorder = filler()
+    dir = recorder.settings.data_dir
+    path = joinpath(dir, "matched", "posts-2026-12-07.jsonl")
+    BlueskySDK._append_line(path, "{}")
+    chmod(path, 0o000)
+    try
+        lines = output_of(() -> backfill_gaps!(recorder, search_client("http://127.0.0.1:1")))[1]
+        @test isempty(lines)
+    finally
+        chmod(path, 0o644)
+    end
+end

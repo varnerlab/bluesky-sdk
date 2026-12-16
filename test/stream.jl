@@ -259,3 +259,22 @@ end
     @test result.stream.failure.status == 400
     @test result.stream.connections == 1
 end
+
+@testset "a connection that opens after stop! calls no callback" begin
+    # finding 3 of the review of 2026-12-16: the server answers the handshake 1.5 s late -
+    fake = FakeJetstream(Any[1.5 => [jetstream_message(5)]])
+    server, address = start_jetstream(fake)
+    client = test_client("http://127.0.0.1:1"; jetstream_url = address)
+    stream = connect_stream(client; collections = ["app.bsky.feed.post"], pause = (stream, seconds) -> nothing)
+    connects = Ref(0)
+    commits = Ref(0)
+    on_connect(stream, address -> connects[] += 1)
+    on_commit(stream, payload -> commits[] += 1)
+    start!(stream)
+    @test wait_until(() -> length(fake.urls) == 1)
+    quietly(() -> stop!(stream))
+    @test wait_until(() -> istaskdone(stream.task))
+    @test connects[] == 0
+    @test commits[] == 0
+    close(server)
+end

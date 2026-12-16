@@ -74,7 +74,7 @@ data/
   matched/posts-YYYY-MM-DD.jsonl   saved events, one JSON entry per line
   filters/<version>.toml           the filters used
   state/position.txt               where to resume
-  state/last_collection.txt        when the saved position last advanced
+  state/last_collection.txt        the feed time of the event at the saved position
   state/heartbeat.json             the recorder's current state, read by the watchdog
   state/recorder.pid               process ID of the running copy
   logs/recorder.log                starts, connections, problems, progress

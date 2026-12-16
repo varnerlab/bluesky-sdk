@@ -313,6 +313,16 @@ end
     code, text = printed(() -> WatchdogScript.main(bare, String[]))
     @test code == 1
     @test occursin("data_dir", text)
+    # finding 14 of the review of 2026-12-16: a settings file that cannot be read is unhealthy, with no exception -
+    chmod(joinpath(bare, "config", "settings.toml"), 0o000)
+    try
+        code, text = printed(() -> WatchdogScript.main(bare, String[]))
+        @test code == 1
+        @test occursin(joinpath(bare, "config", "settings.toml"), text)
+        @test occursin("\nUNHEALTHY\n", text)
+    finally
+        chmod(joinpath(bare, "config", "settings.toml"), 0o644)
+    end
 end
 
 @testset "scripts: launchd.sh" begin

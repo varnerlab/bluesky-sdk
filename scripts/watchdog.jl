@@ -79,8 +79,8 @@ end
 
 Check the recorder of the root folder `root` once, print the report, and
 return the exit code of the script: `0` for a healthy recorder, `1` otherwise.
-A settings file that cannot be used is reported as a recorder that is not
-healthy, with the notification.
+A settings file that cannot be used or read, and any other error of the check,
+is reported as a recorder that is not healthy, with the notification.
 """
 function main(root::String, arguments::Vector{String})::Int
 
@@ -92,11 +92,16 @@ function main(root::String, arguments::Vector{String})::Int
         folder = data_folder(root, arguments);
         healthy, lines = check_recorder(folder; stale_seconds = STALE_SECONDS, quiet_seconds = QUIET_SECONDS);
     catch exception
-        if (isa(exception, ArgumentError) == false)
+        if (isa(exception, InterruptException) == true)
             rethrow();
         end
         folder = "not known";
-        lines = [exception.msg];
+        healthy = false;
+        if (isa(exception, ArgumentError) == true)
+            lines = [exception.msg];
+        else
+            lines = ["The check failed: " * first(sprint(showerror, exception), 500)];
+        end
     end
 
     println("=" ^ 78);

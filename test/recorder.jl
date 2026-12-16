@@ -768,3 +768,136 @@ end
     @test any(line -> occursin("Late warning", line), found)
     @test !any(line -> occursin("Early warning", line), found)
 end
+
+# the findings of the Codex review of 2026-12-16 (docs/superpowers/reviews/2026-12-16-codex-review-recorder.md) -
+
+@testset "a deletion of a post that the gap filler saved since the last read" begin
+    # finding 1 -
+    dir = mktempdir()
+    saved = BlueskySDK._open_saved_posts(dir)
+    mkpath(joinpath(dir, "backfill"))
+    write(joinpath(dir, "backfill", "posts-2026-12-07.jsonl"),
+        JSON.json(Dict("source" => "search", "uri" => "at://did:plc:test/app.bsky.feed.post/late", "cid" => "c1")) * "\n")
+    deletion = jetstream_event(101; rkey = "late", operation = "delete")
+    @test BlueskySDK._process_event!(saved, dir, FILTERS, deletion, NOON) == :saved
+    @test [entry["operation"] for entry in saved_entries(dir)] == ["delete"]
+end
+
+@testset "a refused resume keeps the saved position until the gap is written" begin
+    # finding 2: a folder in the way of state/gaps.jsonl makes the gap fail -
+    root = recorder_root()
+    dir = joinpath(root, "data")
+    BlueskySDK._save_position!(dir, 77)
+    mkpath(joinpath(dir, "state", "gaps.jsonl"))
+    result = run_recorder(root, Any[400, 400, 400, [jetstream_message(900)]])
+    @test result.failure isa Exception
+    @test BlueskySDK._load_position(dir) == 77
+    @test isfile(BlueskySDK._position_path(dir) * ".rejected") == false
+end
+
+@testset "a gap starts at the feed time of the last event before it" begin
+    # finding 4 -
+    early = jetstream_event(10)
+    early["time"] = "2026-12-07T06:00:00.000000Z"
+    late = jetstream_event(500; rkey = "z")
+    late["time"] = "2026-12-07T07:00:00.000000Z"
+    result = run_recorder(recorder_root(), Any[[jetstream_payload_message(early)], [jetstream_payload_message(late)]];
+        clock = () -> DateTime(2026, 12, 7, 12))
+    gaps = [JSON.parse(line) for line in readlines(joinpath(result.data_dir, "state", "gaps.jsonl"))]
+    @test length(gaps) == 1
+    @test gaps[1]["last_collection"] == "2026-12-07T06:00:00.000Z"
+    # the saved position keeps the feed time of its event -
+    @test strip(read(joinpath(result.data_dir, "state", "last_collection.txt"), String)) == "2026-12-07T07:00:00.000Z"
+end
+
+@testset "the first event keeps its retry point when the space check halts" begin
+    # finding 9: the space check at the start passes, and the check at the first event halts -
+    space_calls = Ref(0)
+    free_space = function (_)
+        space_calls[] += 1
+        if (space_calls[] == 1)
+            return 100e9
+        end
+        return 1e9
+    end
+    clock_calls = Ref(0)
+    clock = function ()
+        clock_calls[] += 1
+        return DateTime(2026, 12, 7, 12) + Second(10 * clock_calls[])
+    end
+    result = run_recorder(recorder_root(), Any[[jetstream_message(10)]]; free_space = free_space,
+        clock = clock, pause = (recorder, seconds) -> sleep(seconds))
+    @test result.failure isa BlueskyRecorderHalt
+    @test BlueskySDK._load_pending_start(result.data_dir) == 10
+end
+
+@testset "the exit function saves the position" begin
+    # finding 11 -
+    fake = FakeJetstream(Any[[jetstream_message(10), jetstream_message(11; rkey = "b")]])
+    server, address = start_jetstream(fake)
+    recorder = connect_recorder(recorder_root(); client = test_client("http://127.0.0.1:1"; jetstream_url = address))
+    recorder.pause = _quick_pause
+    recorder.save_seconds = 3600.0
+    task = @async quietly(() -> record!(recorder))
+    @test wait_until(() -> isnothing(recorder.stream) == false && recorder.stream.cursor == 11)
+    BlueskySDK._stop_at_exit!(recorder)
+    dir = recorder.settings.data_dir
+    @test BlueskySDK._load_position(dir) == 11
+    @test heartbeat(dir)["state"] == "stopped"
+    quietly(() -> stop!(recorder.stream))
+    close(recorder.beat_timer)
+    close(server)
+end
+
+@testset "a log that cannot be read does not hide the heartbeat" begin
+    # finding 14 -
+    dir = mktempdir()
+    now_unix = 1_000_000.0
+    BlueskySDK._write_atomic(BlueskySDK._heartbeat_path(dir),
+        JSON.json(Dict("state" => "halted", "unix" => now_unix - 5, "reason" => "Disk is full.")) * "\n")
+    path = joinpath(dir, "logs", "recorder.log")
+    BlueskySDK._append_line(path, "2026-12-07T10:00:00.000Z WARN Possible gap: test")
+    chmod(path, 0o000)
+    try
+        healthy, lines = check_recorder(dir; now_unix = now_unix)
+        @test healthy == false
+        @test any(line -> occursin("Disk is full.", line), lines)
+        @test any(line -> occursin("could not be read", line), lines)
+    finally
+        chmod(path, 0o644)
+    end
+end
+
+@testset "a recorder that is still reading its saved posts is not quiet" begin
+    # finding 16: no position yet, ten minutes after the start -
+    dir = mktempdir()
+    now_unix = 1_000_000.0
+    BlueskySDK._write_atomic(BlueskySDK._heartbeat_path(dir), JSON.json(Dict("state" => "starting",
+        "unix" => now_unix - 5, "uptime_seconds" => 600.0, "last_advance_unix" => nothing)) * "\n")
+    @test check_recorder(dir; now_unix = now_unix)[1] == true
+
+    # the reading of a large folder lets the heartbeat task run -
+    mkpath(joinpath(dir, "matched"))
+    line = JSON.json(Dict("uri" => "at://did:plc:test/app.bsky.feed.post/x", "change_id" => "x|create|1", "seq" => 1)) * "\n"
+    write(joinpath(dir, "matched", "posts-2026-12-07.jsonl"), repeat(line, 50_000))
+    ticks = Ref(0)
+    timer = Timer(t -> ticks[] += 1, 0.001; interval = 0.001)
+    BlueskySDK._open_saved_posts(dir)
+    close(timer)
+    @test ticks[] > 0
+end
+
+@testset "a lock file from an earlier name of this computer does not keep a free folder" begin
+    # finding 18 -
+    dir = mktempdir()
+    mkpath(joinpath(dir, "state"))
+    write(joinpath(dir, "state", "recorder.pid"), "99999999 an-earlier-name-of-this-mac\n")
+    lock = BlueskySDK._claim_lock!(dir)
+    @test occursin(string(getpid()), read(joinpath(dir, "state", "recorder.pid"), String))
+    BlueskySDK._release_lock!(lock)
+
+    # the lock file of the old recorder, naming a running process, still keeps the folder -
+    write(joinpath(dir, "state", "recorder.pid"), "$(getpid())\n")
+    @test_throws BlueskyRecorderHalt BlueskySDK._claim_lock!(dir)
+    rm(joinpath(dir, "state", "recorder.pid"))
+end

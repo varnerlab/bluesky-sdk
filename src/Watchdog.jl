@@ -121,19 +121,28 @@ function _recent_problems(data_dir::AbstractString)::Vector{String}
     end
 
     # the end of the log. One byte more than the 64 KB is read: the text up to
-    # the first line break is then the rest of a line that began earlier -
+    # the first line break is then the rest of a line that began earlier. A log
+    # that cannot be read is reported, so that the verdict of the heartbeat
+    # still reaches the person -
     tail = UInt8[];
     cut = false;
-    io = open(path, "r");
     try
-        bytes = filesize(io);
-        if (bytes > _LOG_TAIL_BYTES)
-            seek(io, bytes - _LOG_TAIL_BYTES - 1);
-            cut = true;
+        io = open(path, "r");
+        try
+            bytes = filesize(io);
+            if (bytes > _LOG_TAIL_BYTES)
+                seek(io, bytes - _LOG_TAIL_BYTES - 1);
+                cut = true;
+            end
+            tail = read(io);
+        finally
+            close(io);
         end
-        tail = read(io);
-    finally
-        close(io);
+    catch exception
+        if (isa(exception, InterruptException) == true)
+            rethrow();
+        end
+        return ["  The log $(path) could not be read: " * first(sprint(showerror, exception), 300)];
     end
     lines = split(String(tail), '\n');
     if (cut == true)
@@ -165,7 +174,7 @@ its log, `logs/recorder.log`. The function reads the two files and changes nothi
 
 The recorder is healthy in two cases:
 
-- The recorder runs: the state of the heartbeat is `starting`, `connecting`, `connected`, or `reconnecting`, the heartbeat is at most `stale_seconds` old, and the position in the live feed moved at most `quiet_seconds` ago.
+- The recorder runs: the state of the heartbeat is `starting`, `connecting`, `connected`, or `reconnecting`, the heartbeat is at most `stale_seconds` old, and the position in the live feed moved at most `quiet_seconds` ago. In the state `starting`, the recorder reads its saved posts and has not opened the live feed yet, so only the age of the heartbeat counts.
 - The run ended on purpose: the state is `finished` or `stopped`. Nothing is recorded then, and the report says so.
 
 In every other case the recorder is not healthy: no heartbeat, a heartbeat that
@@ -289,6 +298,8 @@ function check_recorder(data_dir::AbstractString; now_unix::Float64 = time(), st
     elseif (now_unix - beat_unix > stale_seconds)
         push!(problems, "The heartbeat is $(round(now_unix - beat_unix; digits = 1)) s old " *
             "(limit $(stale_seconds) s). The recorder is dead or stuck.");
+    elseif (state == "starting")
+        # the recorder reads its saved posts, and the live feed is not open yet -
     elseif (isnothing(advance_unix) == false && now_unix - advance_unix > quiet_seconds)
         push!(problems, "The position in the live feed has not moved for $(round(now_unix - advance_unix; digits = 1)) s " *
             "(limit $(quiet_seconds) s) while $(state). The live feed may be down, or the internet may be.");

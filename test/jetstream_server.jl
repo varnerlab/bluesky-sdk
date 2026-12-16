@@ -21,7 +21,7 @@ A Jetstream server on this machine that serves one plan to each connection, in
 order.
 
 ### Fields
-- `plans::Vector{Any}`: what each connection gets. A plan is a list of messages, sent in order before the server closes the connection; `400`, which answers the handshake with that status; `:drop`, which closes the TCP connection without an answer; `:pings`, which sends a ping every 0.1 seconds and no text until the client closes; or `:posts`, which sends `jetstream_message(n)` for `n = 1, 2, ...` every 0.05 seconds until the client closes. A connection after the last plan is held open, with nothing sent, until the client closes it.
+- `plans::Vector{Any}`: what each connection gets. A plan is a list of messages, sent in order before the server closes the connection; `400`, which answers the handshake with that status; `:drop`, which closes the TCP connection without an answer; `:pings`, which sends a ping every 0.1 seconds and no text until the client closes; `:posts`, which sends `jetstream_message(n)` for `n = 1, 2, ...` every 0.05 seconds until the client closes; or `seconds => plan`, which waits `seconds` before it answers the handshake with `plan`. A connection after the last plan is held open, with nothing sent, until the client closes it.
 - `urls::Vector{String}`: the request target of each connection, e.g. `"/xrpc/network.bsky.jetstream.subscribeEvents?cursor=77"`.
 - `after_last::Function`: called once, with no argument, when a connection arrives after the last plan, so that every earlier connection and its wait are over.
 """
@@ -104,6 +104,12 @@ end
 Answer one connection with `plan`.
 """
 function _serve_plan(http::HTTP.Stream, plan)
+
+    # a plan `seconds => plan` waits before it answers the handshake -
+    if (isa(plan, Pair) == true)
+        sleep(plan.first);
+        plan = plan.second;
+    end
 
     if (plan === :drop)
         close(http.stream);

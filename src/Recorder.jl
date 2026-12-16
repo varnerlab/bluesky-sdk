@@ -496,7 +496,9 @@ end
     _checkpoint!(recorder::BlueskyRecorder) -> Nothing
 
 Save the position of the live feed when it moved: write `state/position.txt`
-and `state/last_collection.txt`, then remove `state/pending_start.txt`.
+and `state/last_collection.txt`, then remove `state/pending_start.txt`. The file
+`state/last_collection.txt` holds the time that the live feed gave the event at
+the saved position, or the recorder's clock when that time is not known.
 """
 function _checkpoint!(recorder::BlueskyRecorder)::Nothing
 
@@ -511,7 +513,11 @@ function _checkpoint!(recorder::BlueskyRecorder)::Nothing
         return nothing;
     end
     _save_position!(data_dir, cursor);
-    _write_atomic(joinpath(data_dir, "state", "last_collection.txt"), _utc_text(recorder.clock()) * "\n");
+    collected = _feed_time_text(recorder.feed_time);
+    if (isnothing(collected) == true)
+        collected = _utc_text(recorder.clock());
+    end
+    _write_atomic(joinpath(data_dir, "state", "last_collection.txt"), collected * "\n");
     recorder.saved_position = cursor;
     if (isnothing(recorder.pending_start) == false)
         _clear_pending_start!(data_dir);
@@ -524,9 +530,9 @@ end
 """
     _handle_commit!(recorder::BlueskyRecorder, payload::Dict{String,Any}) -> Nothing
 
-The commit callback of the live feed: check the free space when a check is
-due, keep the position of the first event of a run that has no position yet,
-then save the commit when it is kept. An error here stops the live feed with
+The commit callback of the live feed: keep the position of the first event of
+a run that has no position yet, check the free space when a check is due, then
+save the commit when it is kept. An error here stops the live feed with
 the cursor before this commit.
 """
 function _handle_commit!(recorder::BlueskyRecorder, payload::Dict{String,Any})::Nothing
@@ -534,15 +540,15 @@ function _handle_commit!(recorder::BlueskyRecorder, payload::Dict{String,Any})::
     data_dir = recorder.settings.data_dir;
     lock(recorder.state_lock);
     try
-        if (_clock_unix(recorder) - recorder.last_space_unix >= _SPACE_CHECK_SECONDS)
-            _check_space!(recorder; warn = true);
-        end
-
-        # a run with no position remembers where it started, until the first checkpoint -
+        # a run with no position remembers where it started, until the first
+        # checkpoint, before anything else can stop the run -
         seq = Int64(payload["seq"]);
         if (isnothing(recorder.saved_position) == true && isnothing(recorder.pending_start) == true)
             _save_pending_start!(data_dir, seq);
             recorder.pending_start = seq;
+        end
+        if (_clock_unix(recorder) - recorder.last_space_unix >= _SPACE_CHECK_SECONDS)
+            _check_space!(recorder; warn = true);
         end
 
         status = _process_event!(recorder.saved, data_dir, recorder.filters, payload, recorder.clock());
@@ -620,11 +626,31 @@ function _last_collection(data_dir::AbstractString)::Union{Nothing,String}
 end
 
 """
+    _feed_time_text(value) -> Union{Nothing,String}
+
+The time `value` of an event of the live feed, as the recorder writes times, or
+`nothing` when `value` is not a time.
+"""
+function _feed_time_text(value)::Union{Nothing,String}
+
+    parsed = _bluesky_time(value);
+    if (ismissing(parsed) == true)
+        return nothing;
+    end
+
+    return _utc_text(parsed);
+end
+
+"""
     _handle_gap!(recorder::BlueskyRecorder, gap::NamedTuple) -> Nothing
 
-The gap callback of the live feed: count the gap, log it, and add it to
-`state/gaps.jsonl`. For a refused resume, the saved position is renamed
-`state/position.txt.rejected`, because the live feed will not resume from it.
+The gap callback of the live feed: count the gap, add it to `state/gaps.jsonl`,
+and log it. The gap starts at the time of the last event that this run handled,
+or else at the time in `state/last_collection.txt`. For a refused resume, the
+first event after the gap becomes the pending start, and then the saved
+position is renamed `state/position.txt.rejected`, because the live feed will not
+resume from it. In this order, a run that stops partway keeps a position to
+start from, and at worst notes the same gap twice.
 """
 function _handle_gap!(recorder::BlueskyRecorder, gap::NamedTuple)::Nothing
 
@@ -632,28 +658,38 @@ function _handle_gap!(recorder::BlueskyRecorder, gap::NamedTuple)::Nothing
     lock(recorder.state_lock);
     try
         recorder.gaps += 1;
-        last_collection = _last_collection(data_dir);
+        last_collection = _feed_time_text(recorder.feed_time);
+        if (isnothing(last_collection) == true)
+            last_collection = _last_collection(data_dir);
+        end
         shown = last_collection;
         if (isnothing(shown) == true)
             shown = "unknown";
         end
+
+        # the gap first, so that the gap filler can find the gap -
+        _note_gap!(data_dir, Dict{String,Any}("recorded_at" => _utc_text(recorder.clock()), "reason" => gap.reason,
+            "last_position" => gap.last_position, "last_collection" => last_collection,
+            "next_position" => gap.next_position, "next_feed_time" => gap.next_feed_time));
+
         if (gap.reason == "refused resume")
-            _log_line(data_dir, "WARN", "The feed refused to resume from position $(gap.last_position) " *
-                "$(_REFUSALS_BEFORE_GIVING_UP) times in a row. Starting from new posts. " *
-                "Posts after the last collection ($(shown)) are missing from the saved data.");
+            if (isnothing(gap.next_position) == false)
+                _save_pending_start!(data_dir, Int64(gap.next_position));
+                recorder.pending_start = Int64(gap.next_position);
+            end
             path = _position_path(data_dir);
             if (isfile(path) == true)
                 Base.Filesystem.rename(path, path * ".rejected");
                 _sync_directory(dirname(path));
             end
             recorder.saved_position = nothing;
+            _log_line(data_dir, "WARN", "The feed refused to resume from position $(gap.last_position) " *
+                "$(_REFUSALS_BEFORE_GIVING_UP) times in a row. Starting from new posts. " *
+                "Posts after the last collection ($(shown)) are missing from the saved data.");
         else
             _log_line(data_dir, "WARN", "Possible gap: asked to resume at $(gap.last_position), " *
                 "but the feed started at $(gap.next_position) (feed_time=$(gap.next_feed_time))");
         end
-        _note_gap!(data_dir, Dict{String,Any}("recorded_at" => _utc_text(recorder.clock()), "reason" => gap.reason,
-            "last_position" => gap.last_position, "last_collection" => last_collection,
-            "next_position" => gap.next_position, "next_feed_time" => gap.next_feed_time));
     finally
         unlock(recorder.state_lock);
     end
@@ -916,10 +952,12 @@ end
 """
     _stop_at_exit!(recorder::BlueskyRecorder) -> Nothing
 
-End the run of a recorder whose Julia process is exiting: write the heartbeat
-of a stopped run, and the last line of the log. The [`record!`](@ref) method
-registers this function with `atexit`, so that Control+C and `kill`, which end a
-Julia script without an exception, end the run as a stopped run.
+End the run of a recorder whose Julia process is exiting: save the position,
+then write the heartbeat of a stopped run and the last line of the log. The
+position saved is the stream's cursor, which moves only after an event is
+handled, so the function needs no lock. The [`record!`](@ref) method registers
+this function with `atexit`, so that Control+C and `kill`, which end a Julia
+script without an exception, end the run as a stopped run.
 
 Nothing in this function may wait: Julia runs an `atexit` function on top of
 whichever task the signal interrupted, and a wait would hand the process back
@@ -941,6 +979,12 @@ function _stop_at_exit!(recorder::BlueskyRecorder)::Nothing
     recorder.state = "stopped";
 
     data_dir = recorder.settings.data_dir;
+    try
+        _checkpoint!(recorder);
+    catch exception
+        _append_line(joinpath(data_dir, "logs", "recorder.log"),
+            "$(_utc_text(now(UTC))) ERROR The position could not be saved: $(first(sprint(showerror, exception), 500))");
+    end
     _write_heartbeat!(data_dir, _heartbeat_fields(recorder, "stopped", nothing));
     _append_line(joinpath(data_dir, "logs", "recorder.log"),
         "$(_utc_text(now(UTC))) INFO Stopped: the Julia process is exiting. $(_report(recorder))");

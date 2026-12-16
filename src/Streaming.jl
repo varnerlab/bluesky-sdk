@@ -442,13 +442,19 @@ end
     _receive_messages!(stream::BlueskyStream, connection::_StreamConnection, ws)
 
 Receive and hand on messages until the connection ends or [`stop!`](@ref) is
-called. A timer closes the connection when no text message has arrived for
+called. A connection that opens after [`stop!`](@ref) was called, because the
+server answered the handshake late, is closed at once, with no callback. A
+timer closes the connection when no text message has arrived for
 `stream.silence_seconds`: HTTP.jl answers pings inside `receive` and keeps
 waiting, so a connection that sends only pings would otherwise never end.
 Mutates `stream` and `connection`.
 """
 function _receive_messages!(stream::BlueskyStream, connection::_StreamConnection, ws)
 
+    # a stream that was stopped during the handshake calls no callback -
+    if (stream.running == false)
+        return nothing;
+    end
     stream.ws = ws;
     connection.last_text_unix = time();
     timer = nothing;

@@ -22,12 +22,18 @@ const _SEARCH_PAGE_LIMIT = 100;
 Turn one page of `app.bsky.feed.searchPosts` into a table with the one column
 `post`: each post as Bluesky returned it, so that the gap filler can save the
 post whole.
+
+### Throws
+- `ErrorException`: when the page holds no list under `posts`, so that an answer that is not a page of posts never counts as an hour with no posts.
 """
 function _raw_posts_response_dataframe(T::Type, body::String)::DataFrame
 
     parsed = _parse_object(body, T);
+    if (isa(get(parsed, "posts", nothing), AbstractVector) == false)
+        throw(ErrorException("app.bsky.feed.searchPosts answered without a list of posts: " * first(body, 200)));
+    end
     posts = Any[];
-    for post ∈ _items(parsed, ["posts"])
+    for post ∈ parsed["posts"]
         push!(posts, post);
     end
 
@@ -92,65 +98,145 @@ function _complete_lines(path::AbstractString)::Vector{String}
 end
 
 """
-    _parsed_lines(folder::AbstractString) -> Vector{Dict{String,Any}}
+    _KnownPosts
 
-The complete lines of the `.jsonl` files of `folder` that are JSON objects. A
-damaged line is skipped.
+The posts that the gap filler must not save again, read from the saved files.
+
+### Fields
+- `created::Set{String}`: the address (`uri`) of each post that has a `create` line in `matched/`: the posts that the live feed saved.
+- `created_offsets::Dict{String,Int64}`: for each file of `matched/`, the number of bytes already read, so that each read takes only the lines that the recorder added since.
+- `backfilled::Set{Tuple{String,String}}`: the address and the `cid` of each post in `backfill/`.
 """
-function _parsed_lines(folder::AbstractString)::Vector{Dict{String,Any}}
-
-    found = Dict{String,Any}[];
-    for path ∈ _jsonl_files(folder)
-        for line ∈ _complete_lines(path)
-            parsed = nothing;
-            try
-                parsed = JSON.parse(line);
-            catch exception
-                if (isa(exception, InterruptException) == true)
-                    rethrow();
-                end
-            end
-            if (isa(parsed, AbstractDict) == true)
-                push!(found, Dict{String,Any}(parsed));
-            end
-        end
-    end
-
-    return found;
+mutable struct _KnownPosts
+    created::Set{String}
+    created_offsets::Dict{String,Int64}
+    backfilled::Set{Tuple{String,String}}
 end
 
 """
-    _created_uris(data_dir::AbstractString) -> Set{String}
+    _parsed_object(line::AbstractString) -> Union{Nothing,AbstractDict}
 
-The addresses of the posts that have a `create` line in `matched/`: the posts
-that the live feed already saved.
+The line `line` parsed, when the line is a JSON object, or `nothing`.
 """
-function _created_uris(data_dir::AbstractString)::Set{String}
+function _parsed_object(line::AbstractString)::Union{Nothing,AbstractDict}
 
-    found = Set{String}();
-    for line ∈ _parsed_lines(joinpath(data_dir, "matched"))
-        uri = get(line, "uri", nothing);
-        if (get(line, "operation", nothing) == "create" && isa(uri, AbstractString) == true)
-            push!(found, String(uri));
+    if (isempty(strip(line)) == true)
+        return nothing;
+    end
+    parsed = nothing;
+    try
+        parsed = JSON.parse(line);
+    catch exception
+        if (isa(exception, InterruptException) == true)
+            rethrow();
         end
     end
+    if (isa(parsed, AbstractDict) == false)
+        return nothing;
+    end
 
-    return found;
+    return parsed;
 end
 
 """
-    _backfilled(data_dir::AbstractString) -> Set{Tuple{String,String}}
+    _read_created!(known::_KnownPosts, data_dir::AbstractString) -> Nothing
 
-The address and the `cid` of each post in `backfill/`.
+Read the lines of `matched/*.jsonl` that the recorder added since the last read,
+up to the last newline of each file, and keep the address of each `create`. The
+gap filler calls this method before it saves each page, because the recorder
+can save a post while a search runs. Mutates `known`.
 """
-function _backfilled(data_dir::AbstractString)::Set{Tuple{String,String}}
+function _read_created!(known::_KnownPosts, data_dir::AbstractString)::Nothing
+
+    for path ∈ _jsonl_files(joinpath(data_dir, "matched"))
+
+        # the bytes not read yet, up to the last newline -
+        offset = get(known.created_offsets, path, 0);
+        size = filesize(path);
+        if (size < offset)
+            offset = 0;
+        end
+        if (size == offset)
+            continue;
+        end
+        fresh = UInt8[];
+        io = open(path, "r");
+        try
+            seek(io, offset);
+            fresh = read(io, size - offset);
+        finally
+            close(io);
+        end
+        last_newline = findlast(==(UInt8('\n')), fresh);
+        if (isnothing(last_newline) == true)
+            continue;
+        end
+
+        # the address of each create, and nothing else of the line -
+        count = 0;
+        for line ∈ split(String(fresh[1:last_newline]), '\n')
+            count += 1;
+            if (count % _LINES_BETWEEN_YIELDS == 0)
+                yield();
+            end
+            parsed = _parsed_object(line);
+            if (isnothing(parsed) == true)
+                continue;
+            end
+            uri = get(parsed, "uri", nothing);
+            if (get(parsed, "operation", nothing) == "create" && isa(uri, AbstractString) == true)
+                push!(known.created, String(uri));
+            end
+        end
+        known.created_offsets[path] = offset + last_newline;
+    end
+
+    return nothing;
+end
+
+"""
+    _read_backfilled(data_dir::AbstractString) -> Set{Tuple{String,String}}
+
+The address and the `cid` of each post in `backfill/`, read one line at a time.
+A last line with no line break was written by a run that stopped before the line
+break: when the line is a whole post, the method adds the line break and keeps
+the post, so that the post is not saved a second time. The gap filler holds its
+lock here, so no other program writes `backfill/`.
+"""
+function _read_backfilled(data_dir::AbstractString)::Set{Tuple{String,String}}
 
     found = Set{Tuple{String,String}}();
-    for line ∈ _parsed_lines(joinpath(data_dir, "backfill"))
-        uri = get(line, "uri", nothing);
-        cid = get(line, "cid", nothing);
-        if (isa(uri, AbstractString) == true && isa(cid, AbstractString) == true)
-            push!(found, (String(uri), String(cid)));
+    for path ∈ _jsonl_files(joinpath(data_dir, "backfill"))
+        last_whole = false;
+        count = 0;
+        for line ∈ eachline(path)
+            count += 1;
+            if (count % _LINES_BETWEEN_YIELDS == 0)
+                yield();
+            end
+            last_whole = false;
+            parsed = _parsed_object(line);
+            if (isnothing(parsed) == true)
+                continue;
+            end
+            uri = get(parsed, "uri", nothing);
+            cid = get(parsed, "cid", nothing);
+            if (isa(uri, AbstractString) == true && isa(cid, AbstractString) == true)
+                push!(found, (String(uri), String(cid)));
+                last_whole = true;
+            end
+        end
+
+        # finish a whole last line that has no line break -
+        if (last_whole == true && _ends_cleanly(path) == false)
+            io = open(path, "a");
+            try
+                write(io, "\n");
+                flush(io);
+                _sync_file(io);
+            finally
+                close(io);
+            end
         end
     end
 
@@ -192,14 +278,14 @@ end
 
 """
     _save_search_result!(recorder::BlueskyRecorder, post, keyword_query::String, window::Tuple{DateTime,DateTime},
-        created::Set{String}, backfilled::Set{Tuple{String,String}}) -> Bool
+        known::_KnownPosts) -> Bool
 
 Save one post that search returned, when the recorder's matching finds a
 keyword in its record, its address has no `create` line in `matched/`, and its
 address and `cid` are not in `backfill/` yet. Returns whether the post was saved.
 """
 function _save_search_result!(recorder::BlueskyRecorder, post, keyword_query::String,
-    window::Tuple{DateTime,DateTime}, created::Set{String}, backfilled::Set{Tuple{String,String}})::Bool
+    window::Tuple{DateTime,DateTime}, known::_KnownPosts)::Bool
 
     if (isa(post, AbstractDict) == false)
         return false;
@@ -216,7 +302,7 @@ function _save_search_result!(recorder::BlueskyRecorder, post, keyword_query::St
     if (isempty(matches.keywords) == true)
         return false;
     end
-    if (in(uri, created) == true || in((uri, cid), backfilled) == true)
+    if (in(uri, known.created) == true || in((uri, cid), known.backfilled) == true)
         return false;
     end
 
@@ -243,28 +329,29 @@ function _save_search_result!(recorder::BlueskyRecorder, post, keyword_query::St
     );
     day = format(indexed, dateformat"yyyy-mm-dd");
     _append_line(joinpath(recorder.settings.data_dir, "backfill", "posts-$(day).jsonl"), JSON.json(entry));
-    push!(backfilled, (String(uri), String(cid)));
+    push!(known.backfilled, (String(uri), String(cid)));
 
     return true;
 end
 
 """
     _search_window!(recorder::BlueskyRecorder, client::BlueskyClient, keyword::String,
-        window::Tuple{DateTime,DateTime}, max_pages::Int64, created::Set{String},
-        backfilled::Set{Tuple{String,String}}) -> NamedTuple
+        window::Tuple{DateTime,DateTime}, max_pages::Int64, known::_KnownPosts) -> NamedTuple
 
 Search one keyword in one hour, page by page up to `max_pages` pages, and save
-each new matching post.
+each new matching post. Before the posts of each page are saved, the lines
+that the recorder added to `matched/` are read, so that a post that the live
+feed saved during the search is not saved again.
 
 ### Returns
 - `NamedTuple` with `keyword`, `query`, `pages`, `posts`, `saved`, `hitsTotal`, and `capped`, the record of the search in `state/backfill.jsonl`.
 
 ### Throws
 - `BlueskyError`: when a search still fails after its retries.
+- `ErrorException`: when a page holds no list of posts, or when Bluesky returns a cursor a second time.
 """
 function _search_window!(recorder::BlueskyRecorder, client::BlueskyClient, keyword::String,
-    window::Tuple{DateTime,DateTime}, max_pages::Int64, created::Set{String},
-    backfilled::Set{Tuple{String,String}})::NamedTuple
+    window::Tuple{DateTime,DateTime}, max_pages::Int64, known::_KnownPosts)::NamedTuple
 
     query = _search_query(keyword);
     cursor = nothing;
@@ -273,6 +360,7 @@ function _search_window!(recorder::BlueskyRecorder, client::BlueskyClient, keywo
     saved = 0;
     hits = nothing;
     capped = false;
+    seen_cursors = Set{String}();
     while (true)
 
         # one page -
@@ -288,10 +376,11 @@ function _search_window!(recorder::BlueskyRecorder, client::BlueskyClient, keywo
             hits = get(metadata(table), "hitsTotal", nothing);
         end
 
-        # the posts of the page -
+        # the posts of the page, after the posts that the live feed saved meanwhile -
+        _read_created!(known, recorder.settings.data_dir);
         for post ∈ table.post
             posts += 1;
-            if (_save_search_result!(recorder, post, query, window, created, backfilled) == true)
+            if (_save_search_result!(recorder, post, query, window, known) == true)
                 saved += 1;
             end
         end
@@ -301,6 +390,14 @@ function _search_window!(recorder::BlueskyRecorder, client::BlueskyClient, keywo
         if (isnothing(next_cursor) == true)
             break;
         end
+
+        # a cursor that comes back would repeat the same pages without end -
+        if (in(next_cursor, seen_cursors) == true)
+            throw(ErrorException("app.bsky.feed.searchPosts returned the cursor \"$(next_cursor)\" twice for " *
+                "$(query) from $(_utc_text(window[1])) to $(_utc_text(window[2])). The search stopped, and the " *
+                "hour is not recorded as filled."));
+        end
+        push!(seen_cursors, next_cursor);
         if (pages >= max_pages)
             capped = true;
             break;
@@ -317,30 +414,44 @@ end
         windows::Vector{Tuple{DateTime,DateTime}}, max_pages::Int64) -> Vector{Dict{String,Any}}
 
 Search every keyword in each hour of `windows`, and add a line to
-`state/backfill.jsonl` for each hour whose searches all ended. The free space is
-checked before each hour. Returns the lines added.
+`state/backfill.jsonl` for each hour whose searches all ended, when the hour
+had ended before its searches began. An hour that had not ended is searched,
+and a later run searches the hour again. The free space is checked before each
+hour. The saved files are read only when there is an hour to search. Returns
+the lines added.
 """
 function _fill_windows!(recorder::BlueskyRecorder, client::BlueskyClient,
     windows::Vector{Tuple{DateTime,DateTime}}, max_pages::Int64)::Vector{Dict{String,Any}}
 
     data_dir = recorder.settings.data_dir;
-    created = _created_uris(data_dir);
-    backfilled = _backfilled(data_dir);
     added = Dict{String,Any}[];
+    if (isempty(windows) == true)
+        return added;
+    end
+    known = _KnownPosts(Set{String}(), Dict{String,Int64}(), _read_backfilled(data_dir));
     for window ∈ windows
         _check_space!(recorder; warn = true);
+        searched_at = recorder.clock();
         searches = NamedTuple[];
         for (keyword, _) ∈ recorder.filters.keywords
-            push!(searches, _search_window!(recorder, client, keyword, window, max_pages, created, backfilled));
+            push!(searches, _search_window!(recorder, client, keyword, window, max_pages, known));
+        end
+        total = 0;
+        for search ∈ searches
+            total += search.saved;
+        end
+
+        # an hour that had not ended can still gain posts -
+        if (window[2] > searched_at)
+            println("Searched $(_utc_text(window[1])) to $(_utc_text(window[2])): $(total) post(s) saved. " *
+                "The hour had not ended, so it is not recorded as filled; run the gap filler again after " *
+                "$(_utc_text(window[2])) to search the rest of the hour.");
+            continue;
         end
         line = JSON.json((filled_at = _utc_text(recorder.clock()), window_start = _utc_text(window[1]),
             window_stop = _utc_text(window[2]), filter_version = recorder.filters.version, searches = searches));
         _append_line(joinpath(data_dir, "state", "backfill.jsonl"), line);
         push!(added, Dict{String,Any}(JSON.parse(line)));
-        total = 0;
-        for search ∈ searches
-            total += search.saved;
-        end
         println("Filled $(_utc_text(window[1])) to $(_utc_text(window[2])): $(total) post(s) saved.");
     end
 
@@ -359,7 +470,8 @@ that the range covers, one hour at a time, and for each keyword asks
 matching; a post that matches, whose address has no `create` line in
 `matched/`, and whose address and `cid` are not in `backfill/` yet, is saved in
 `backfill/posts-YYYY-MM-DD.jsonl`, by the UTC date of its `indexedAt` time. Each
-hour whose searches all ended gets a line in `state/backfill.jsonl`.
+hour whose searches all ended gets a line in `state/backfill.jsonl`, unless the
+hour had not ended when its searches began; a later run searches that hour again.
 
 The method holds the lock of the gap filler, `state/backfill.lock`, and not
 the recorder's lock, so that it can run while the recorder runs. A search
@@ -382,6 +494,7 @@ Search returns only the current version of each post, and no deleted post.
 - `ArgumentError`: when `start` is not before `stop`, when `stop` is in the future, or when `max_pages` is below `1`.
 - `BlueskyRecorderHalt`: when another gap filler holds the data folder (the `retry` field is then `true`), or the disk is nearly full.
 - `BlueskyError`: when a search still fails after its retries.
+- `ErrorException`: when search answers without a list of posts, or returns a cursor a second time.
 
 ### Example
 ```julia
@@ -435,6 +548,7 @@ and the command that fills a range of times.
 ### Throws
 - `BlueskyRecorderHalt`: when another gap filler holds the data folder, or the disk is nearly full.
 - `BlueskyError`: when a search still fails after its retries.
+- `ErrorException`: when search answers without a list of posts, or returns a cursor a second time.
 """
 function backfill_gaps!(recorder::BlueskyRecorder, client::BlueskyClient;
     max_pages::Int64 = 50)::Vector{Dict{String,Any}}
