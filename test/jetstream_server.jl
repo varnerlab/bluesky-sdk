@@ -241,3 +241,92 @@ function hold_lock(data_dir::String; name::String = "recorder")::Base.Process
 
     return process;
 end
+
+"""
+    recorder_root(; keywords = ["nfl"], settings = "data_dir = \\"data\\"\\nwarn_free_gb = 10\\nstop_free_gb = 2\\n") -> String
+
+A new root folder with `config/settings.toml` and `config/filters.toml`. Pass
+`settings = nothing` or `keywords = nothing` to leave that file out.
+"""
+function recorder_root(; keywords = ["nfl"],
+    settings = "data_dir = \"data\"\nwarn_free_gb = 10\nstop_free_gb = 2\n")::String
+
+    root = mktempdir();
+    mkpath(joinpath(root, "config"));
+    if (isnothing(settings) == false)
+        write(joinpath(root, "config", "settings.toml"), settings);
+    end
+    if (isnothing(keywords) == false)
+        write(joinpath(root, "config", "filters.toml"), "keywords = $(JSON.json(keywords))\n");
+    end
+
+    return root;
+end
+
+"""
+    _quick_pause(recorder, seconds)
+
+The wait of the main loop in the tests: at most 0.02 seconds.
+"""
+function _quick_pause(recorder, seconds)
+    sleep(min(seconds, 0.02));
+    return nothing;
+end
+
+"""
+    run_recorder(root, plans; free_space = _ -> 100e9, stream_pause = nothing,
+        duration_seconds = nothing, setup = recorder -> nothing, kwargs...) -> NamedTuple
+
+Run the recorder of `root` against a FakeJetstream that serves `plans`. The
+fake server calls `stop!` on the recorder when a connection arrives after the
+last plan. The default `stream_pause` records the waits and returns at once,
+and the default `pause` of the main loop waits at most 0.02 seconds. Any other
+keyword sets that field of the recorder, e.g. `clock` or `backfill_seconds`.
+`setup(recorder)` runs before the run. An error that ends the run is returned,
+not thrown.
+
+### Returns
+- `NamedTuple` with `recorder`, `urls`, `waits`, `data_dir`, and `failure`.
+"""
+function run_recorder(root, plans; free_space = _ -> 100e9, stream_pause = nothing,
+    duration_seconds = nothing, setup = recorder -> nothing, kwargs...)
+
+    waits = Float64[];
+    holder = Ref{Any}(nothing);
+    fake = FakeJetstream(plans; after_last = () -> stop!(holder[]));
+    server, address = start_jetstream(fake);
+    client = test_client("http://127.0.0.1:1"; jetstream_url = address);
+    recorder = connect_recorder(root; client = client);
+    holder[] = recorder;
+    recorder.free_space = free_space;
+    recorder.pause = _quick_pause;
+    if (isnothing(stream_pause) == true)
+        recorder.stream_pause = (stream, seconds) -> push!(waits, seconds);
+    else
+        recorder.stream_pause = stream_pause;
+    end
+    for (key, value) in kwargs
+        setproperty!(recorder, key, value);
+    end
+    setup(recorder);
+    failure = nothing;
+    try
+        quietly(() -> record!(recorder; duration_seconds = duration_seconds));
+    catch caught
+        failure = caught;
+    finally
+        close(server);
+    end
+
+    return (recorder = recorder, urls = fake.urls, waits = waits,
+        data_dir = recorder.settings.data_dir, failure = failure);
+end
+
+"""
+    heartbeat(data_dir) -> Dict{String,Any}
+
+The heartbeat of `data_dir`, parsed.
+"""
+function heartbeat(data_dir)::Dict{String,Any}
+    return JSON.parse(read(joinpath(data_dir, "state", "heartbeat.json"), String));
+end

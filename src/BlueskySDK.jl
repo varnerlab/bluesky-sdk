@@ -32,7 +32,7 @@ module BlueskySDK
     import JSON # parse the JSON text that Bluesky returns, and write the body of a sign-in
     import TOML # read the credentials file
     import Base64: base64decode # read the expiry of a token
-    import Dates: DateTime, unix2datetime # the time stamps of the records, and the expiry of a session
+    import Dates: DateTime, unix2datetime, datetime2unix # the time stamps of the records, and the expiry of a session
     import Dates: Hour, Minute # the offset from UTC of a time stamp
     import Dates: now, UTC, format, @dateformat_str # the recorder: the times in its files
     import FileWatching: Pidfile # the lock of the recorder's data folder
@@ -58,6 +58,8 @@ module BlueskySDK
     include("Streaming.jl")  # the live feed: BlueskyStream, its callbacks, start!, and stop!
     include("Filter.jl")     # the recorder's keywords, and the matching of one post
     include("Storage.jl")    # the recorder's files, written safely, and the lock of its data folder
+    include("Watchdog.jl")   # the recorder's heartbeat
+    include("Recorder.jl")   # the recorder: BlueskyRecorder, connect_recorder, record!, and stop!
 
     # ---------------------------------------------------------------------
     # what do we export?
@@ -75,7 +77,8 @@ module BlueskySDK
     export on_commit, on_identity, on_account, on_info, on_unrecognized, on_gap, on_connect, on_disconnect
 
     # the recorder and the gap filler -
-    export BlueskyFilters, BlueskyRecorderHalt
+    export BlueskyFilters, BlueskyRecorderHalt, BlueskyRecorderSettings, BlueskyRecorder
+    export connect_recorder, record!
 
     # the handlers, and the columns of their tables -
     export process_posts_response_dataframe, process_feed_response_dataframe
