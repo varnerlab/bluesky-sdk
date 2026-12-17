@@ -70,7 +70,7 @@ I reviewed all five commits from `fcdcc8d` through `7daae40`. **All 4,651 tests 
 **Ready to merge? No.** Credential disclosure and private viewer-state exposure are release blockers. The timestamp and pagination defects can also silently change the financial event analysis despite the passing suite.
 ## What was done with each finding
 
-Each fix has a test that failed before the fix and passes after it. After the fixes, all 4683 tests pass on Julia 1.13.5. A run of the server against Bluesky after the fixes returned times that end with `Z`, a profile whose metadata repeats none of its row, and a search whose `metadata` holds `hitsTotal`.
+Each fix has a test that failed before the fix and passes after it. After the fixes, all 4683 tests pass on Julia 1.13.5 and on Julia 1.10.14. A run of the server against Bluesky after the fixes returned times that end with `Z`, a profile whose metadata repeats none of its row, and a search whose `metadata` holds `hitsTotal`.
 
 | Finding | Outcome | Test |
 |---|---|---|
