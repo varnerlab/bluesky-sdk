@@ -26,4 +26,5 @@ using Test
     include("operations.jl")
     include("backfill.jl")
     include("mcp.jl")
+    include("docs.jl")
 end

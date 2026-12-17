@@ -1,8 +1,151 @@
-# Bluesky Recorder
+# BlueskySDK.jl
 
-Julia code that listens to Bluesky's live feed and saves the posts that match our keywords.
+BlueskySDK.jl is a Julia package that reads [Bluesky](https://bsky.app), a social network whose posts, accounts, and follows are public. The package has 91 endpoint models, one for each read method of Bluesky that answered for a regular account on 2026-12-15, and returns each answer as a DataFrame. A recorder saves the posts of Bluesky's live feed that match your keywords, a gap filler recovers through search the posts that the recorder missed, and an MCP server lets an AI assistant read Bluesky. The package only reads, and never posts, likes, follows, or deletes.
 
-**This is an early version.** The keywords are temporary, the setup that restarts it by itself (version 2, for macOS) has been written but **not yet run on a Mac**, and it is not ready for real data collection.
+## Install
+
+With Julia 1.10 or later, install the packages from the repository folder, the folder that holds `Project.toml`.
+
+```bash
+julia --project=. --startup-file=no -e 'using Pkg; Pkg.instantiate()'
+```
+
+## Sign-in
+
+Of the 91 endpoints, 51 answer without an account. The search of posts, `app.bsky.feed.searchPosts`, and the other methods marked * in the table of the section "The endpoints" need a signed-in Bluesky account. The package signs in with the account's handle and an app password, never the account's main password. Make an app password in the Bluesky app under Settings, Privacy and security, App passwords.
+
+Copy `config/credentials-template.toml` to `config/credentials.toml`, and fill in the handle and the app password, as the comments of the template say. Git ignores `config/credentials.toml`, so the file stays out of the repository. The call `load_client("config/credentials.toml")` reads the file and returns a client that signs in at its first request that needs sign-in. Bluesky allows one account at most 30 sign-ins in 5 minutes and 300 in a day, so the client signs in once and renews its session itself.
+
+## Three steps
+
+Start Julia in the repository folder with `julia --project=. --startup-file=no -i -e 'using BlueskySDK'`. To read a profile, create a client, build the model of the method, and request the table.
+
+```julia
+client = BlueskyClient();
+model = build(MyBlueskyActorGetProfileEndpointModel, (actor = "bsky.app",));
+profile = api(client, model)
+```
+
+On 2026-12-17 the profile of the account `bsky.app` came back as one row with 22 columns, among them `followersCount`, the number of followers. The call `url(client, model)` returns the address of the request without sending it.
+
+To search posts, read the credentials file first.
+
+```julia
+signed_in = load_client("config/credentials.toml");
+search = build(MyBlueskyFeedSearchPostsEndpointModel, (q = "inflation", limit = 25));
+posts = api(signed_in, search)
+```
+
+On 2026-12-17 the search returned 25 rows with 37 columns. Each row is a post: its address `uri`, its author, its text `record_text`, its counts of replies, reposts, likes, and quotes, and `indexedAt`, the time Bluesky received the post, in UTC. The metadata of the table holds `next_cursor`, the cursor of the next page, and `hitsTotal`, Bluesky's estimate of the number of posts that match. The call `api(signed_in, search; max_pages = 4)` follows the cursor for up to 4 pages.
+
+## The endpoints
+
+The package has 91 endpoint models in ten areas. Each model is named for its method: the model of `app.bsky.feed.searchPosts` is `MyBlueskyFeedSearchPostsEndpointModel`, and the model of `com.atproto.server.getSession` is `MyBlueskyServerGetSessionEndpointModel`. A method marked * goes to the account's host and needs the credentials file. A method marked † goes to the relay, the server that collects the repositories of all accounts. Every other method goes to the public host, `https://public.api.bsky.app`, and needs no account.
+
+| Area | Models | Methods |
+|---|---|---|
+| Account | 5 | `app.bsky.bookmark.getBookmarks`*, `app.bsky.draft.getDrafts`*, `com.atproto.server.checkAccountStatus`*, `com.atproto.server.describeServer`*, `com.atproto.server.getSession`* |
+| Actor | 8 | `app.bsky.actor.getPreferences`*, `app.bsky.actor.getProfile`, `app.bsky.actor.getProfiles`, `app.bsky.actor.getSuggestions`, `app.bsky.actor.searchActors`, `app.bsky.actor.searchActorsTypeahead`, `app.bsky.ageassurance.getConfig`, `app.bsky.ageassurance.getState`* |
+| Feed | 18 | `app.bsky.embed.getEmbedExternalView`, `app.bsky.feed.getActorFeeds`, `app.bsky.feed.getActorLikes`*, `app.bsky.feed.getAuthorFeed`, `app.bsky.feed.getFeed`, `app.bsky.feed.getFeedGenerator`, `app.bsky.feed.getFeedGenerators`, `app.bsky.feed.getLikes`, `app.bsky.feed.getListFeed`, `app.bsky.feed.getPostThread`, `app.bsky.feed.getPostVersions`, `app.bsky.feed.getPosts`, `app.bsky.feed.getQuotes`, `app.bsky.feed.getRepostedBy`, `app.bsky.feed.getSuggestedFeeds`, `app.bsky.feed.getTimeline`*, `app.bsky.feed.searchPosts`*, `app.bsky.feed.searchPostsV2`* |
+| Graph | 18 | `app.bsky.graph.getActorStarterPacks`, `app.bsky.graph.getBlocks`*, `app.bsky.graph.getFollowers`, `app.bsky.graph.getFollows`, `app.bsky.graph.getKnownFollowers`*, `app.bsky.graph.getList`, `app.bsky.graph.getListBlocks`*, `app.bsky.graph.getListMutes`*, `app.bsky.graph.getLists`, `app.bsky.graph.getListsWithMembership`*, `app.bsky.graph.getMutes`*, `app.bsky.graph.getRelationships`, `app.bsky.graph.getStarterPack`, `app.bsky.graph.getStarterPacks`, `app.bsky.graph.getStarterPacksWithMembership`*, `app.bsky.graph.getSuggestedFollowsByActor`, `app.bsky.graph.searchStarterPacks`, `app.bsky.graph.searchStarterPacksV2` |
+| Identity | 1 | `com.atproto.identity.resolveHandle` |
+| Label | 2 | `app.bsky.labeler.getServices`, `com.atproto.label.queryLabels` |
+| Notification | 5 | `app.bsky.notification.getGroupedNotifications`*, `app.bsky.notification.getPreferences`*, `app.bsky.notification.getUnreadCount`*, `app.bsky.notification.listActivitySubscriptions`*, `app.bsky.notification.listNotifications`* |
+| Repo | 4 | `com.atproto.repo.describeRepo`*, `com.atproto.repo.getRecord`, `com.atproto.repo.listMissingBlobs`*, `com.atproto.repo.listRecords`* |
+| Sync | 13 | `com.atproto.sync.getBlob`*, `com.atproto.sync.getBlocks`*, `com.atproto.sync.getCheckout`*, `com.atproto.sync.getHead`*, `com.atproto.sync.getHostStatus`†, `com.atproto.sync.getLatestCommit`*, `com.atproto.sync.getRecord`*, `com.atproto.sync.getRepo`*, `com.atproto.sync.getRepoStatus`*, `com.atproto.sync.listBlobs`*, `com.atproto.sync.listHosts`†, `com.atproto.sync.listRepos`*, `com.atproto.sync.listReposByCollection`† |
+| Unspecced | 17 | `app.bsky.unspecced.getAgeAssuranceState`*, `app.bsky.unspecced.getAtmosphereRecordView`*, `app.bsky.unspecced.getConfig`, `app.bsky.unspecced.getOnboardingSuggestedStarterPacks`, `app.bsky.unspecced.getPopularFeedGenerators`, `app.bsky.unspecced.getPostThreadOtherV2`, `app.bsky.unspecced.getPostThreadV2`, `app.bsky.unspecced.getSuggestedFeeds`, `app.bsky.unspecced.getSuggestedOnboardingUsers`*, `app.bsky.unspecced.getSuggestedStarterPacks`, `app.bsky.unspecced.getSuggestedUsers`*, `app.bsky.unspecced.getSuggestedUsersForDiscover`, `app.bsky.unspecced.getSuggestedUsersForExplore`, `app.bsky.unspecced.getSuggestedUsersForSeeMore`, `app.bsky.unspecced.getTaggedSuggestions`, `app.bsky.unspecced.getTrendingTopics`, `app.bsky.unspecced.getTrends` |
+
+Five methods of the Sync area return a file, not a table: `com.atproto.sync.getBlob`, `getBlocks`, `getCheckout`, `getRecord`, and `getRepo`. The call `download(client, model, directory)` saves the file of such a model in `directory` and returns its path.
+
+## The request limits of Bluesky
+
+Bluesky limits the requests of one computer, e.g., 3000 requests in 5 minutes at the account's host. The client waits at least 0.1 seconds between two requests to the public host, and at least 0.2 seconds between two requests to the account's host or to the relay. A request that fails with a server error other than HTTP 501, or that gets no answer, is sent again after 1, 5, and 15 seconds. When Bluesky refuses a request with HTTP 429, the client waits until the time that Bluesky's answer names and sends the request again, unless that time is more than 300 seconds away; then the call raises a `BlueskyError`.
+
+## The recorder
+
+The recorder listens to Jetstream, Bluesky's live feed of every new, edited, and deleted post. The recorder saves each new post that matches a keyword of `config/filters.toml`, and every later edit and deletion of a saved post, as one JSON line in the file of the day in `data/matched/`. The file `config/settings.toml` names the data folder, `data/`. Each line holds `received_at`, the time the event reached this computer, in UTC, the time to compare with a Kalshi recording made on the same computer. The recorder needs no Bluesky account.
+
+The recorder reads `config/filters.toml` only when it starts, and the first run starts with the posts that arrive after the recorder connects. A post that matched no keyword while the recorder ran is not saved. To record the posts around an event:
+
+1. Write the event's keywords in `config/filters.toml`. The file holds temporary test values.
+2. Start the recorder some days before the event, and let it run past the event.
+3. Check that the recorder runs: the watchdog command exits with the code 0 when the recorder is healthy.
+4. After the event, run the gap filler for any time the recorder was down, and for the time before the recorder started.
+
+Run the recorder commands from the repository folder.
+
+```bash
+# Record until you press Control+C.
+julia --project=. --startup-file=no scripts/record.jl
+
+# Record for 120 seconds.
+julia --project=. --startup-file=no scripts/record.jl 120
+
+# Check the recorder's heartbeat once.
+julia --project=. --startup-file=no scripts/watchdog.jl
+
+# Run the recorder and the watchdog as background jobs of macOS.
+bash scripts/launchd.sh install
+```
+
+A recorder started again resumes from its saved position in the live feed. The background jobs of `bash scripts/launchd.sh install` start the recorder at login, start the recorder again after a crash, and run the watchdog every 10 minutes, which shows a macOS notification when the recorder needs attention. The command `bash scripts/launchd.sh uninstall` stops and removes both jobs, and leaves the saved posts in place.
+
+## The gap filler
+
+When the recorder is down, the posts of that time are missed. The gap filler recovers those posts through Bluesky's search of posts, which needs the credentials file, and saves them as JSON lines in `data/backfill/`, one file for each UTC day of `indexedAt`. The gap filler searches each keyword of `config/filters.toml`, and keeps a post only if the recorder's own matching rule keeps it.
+
+```bash
+# Fill every gap that the recorder noted in data/state/gaps.jsonl.
+julia --project=. --startup-file=no scripts/backfill.jl --gaps
+
+# Fill a range of times, in UTC.
+julia --project=. --startup-file=no scripts/backfill.jl 2026-12-07T06:00:00Z 2026-12-07T18:00:00Z
+```
+
+Search cannot give three things that the live feed gives. A recovered post has no position number in the live feed, the edits and deletions made before the gap filler saved the post are lost, and search misses some posts: in the checks of 2026-12-15, search returned about 95% of the posts that Bluesky counted. The recorder saves the edits and deletions that come after the gap filler saves a post. The gap filler can run while the recorder runs.
+
+## AI assistant
+
+The folder `bluesky-mcp/` holds an MCP server that lets the Claude Code or the Codex command-line tool read Bluesky in plain English: search posts, read the posts and the threads of an account, look up accounts and their followers, read what is trending, and save pages of any endpoint to a CSV file. The file `bluesky-mcp/README.md` says how to start the server.
+
+## Not covered
+
+The package leaves out these parts of Bluesky. Each answer is the one Bluesky gave on 2026-12-15.
+
+| What | Why |
+|---|---|
+| Writes of any kind: posting, liking, reposting, following, blocking, muting, uploading, and deleting | The package only reads. |
+| Direct messages (`chat.bsky.*`), moderation services (`tools.ozone.*`), server administration (`com.atproto.admin.*`), and the namespaces `com.atproto.temp`, `com.atproto.space`, `com.atproto.memberspace`, `com.atproto.managedspace`, and `com.atproto.personalspace` | A research account cannot use them. |
+| `com.atproto.server.getServiceAuth`, `com.atproto.server.listAppPasswords`, `com.atproto.identity.getRecommendedDidCredentials`, `app.bsky.contact.getMatches`, and `app.bsky.contact.getSyncStatus` | They return a credential, manage the account's security, or match phone contacts. |
+| The firehose, `com.atproto.sync.subscribeRepos`, and the label stream, `com.atproto.label.subscribeLabels` | Both send binary frames. Jetstream sends the same events as JSON, and the recorder reads Jetstream. |
+| Jetstream's archive: `planSnapshot`, `getSegment`, `getBlock`, and `listSegments` | The archive needs an API key from Jetstream's operator. Jetstream answered HTTP 401, "invalid bearer credential", without a key, and its documentation gives no way to request a key. |
+| The 13 methods of `app.bsky.unspecced` whose names end in `Skeleton`, and `app.bsky.feed.describeFeedGenerator` and `app.bsky.feed.getFeedSkeleton` | Other services call these methods. Each answered HTTP 501, "Method Not Implemented", at the public host and at the account's host. |
+| `app.bsky.feed.searchTopics`, and the video methods `app.bsky.video.getJobStatus`, `getUploadLimits`, and `getUploadStatus` | Each answered HTTP 501 at the public host and at the account's host. |
+| The seven "Atmosphere" methods of `app.bsky.unspecced`, among them `getAtmosphereApps` and `getAtmosphereTimelineV2` | At the account's host, each answered HTTP 501, or HTTP 403 with a message that the feature is not enabled. |
+| `com.atproto.server.getAccountInviteCodes` | The account's host refused a session signed in with an app password: HTTP 400, "Bad token scope". |
+| `com.atproto.identity.resolveDid`, `com.atproto.identity.resolveIdentity`, and `com.atproto.lexicon.resolveLexicon` | No host runs these three methods: each answered HTTP 501 at the public host, at the account's host, and at the server that holds the research account. |
+
+## Layout
+
+| Folder or file | What it holds |
+|---|---|
+| `src/` | The package: the client and the network code, the endpoint models in `src/types/` and their build methods in `src/factory/`, the tables of the answers, the live feed, the recorder, the watchdog, and the gap filler |
+| `scripts/` | The commands of the recorder, the watchdog, the gap filler, the background jobs, and the check of the live feed |
+| `config/` | The keywords, the settings of the recorder, and the credentials template |
+| `bluesky-mcp/` | The MCP server for an AI assistant |
+| `test/` | The tests, with saved answers of Bluesky in `test/fixtures/` |
+
+## Tests
+
+```bash
+julia --project=. --startup-file=no -e 'using Pkg; Pkg.test()'
+```
+
+The tests send no request to Bluesky. The tests use saved answers of Bluesky, and a stand-in for Bluesky and for the live feed on this computer. The suite takes a few minutes. Warnings printed during the tests are expected; check the final summary.
+
+## Documentation
+
+The documentation site, `https://varnerlab.github.io/bluesky-sdk`, holds a getting-started guide, a page for each area of endpoints, a guide to the recorder and the gap filler, and a reference of every function and type.
 
 ## Project
 
@@ -19,228 +162,3 @@ This repository covers the Bluesky data. Topic areas are economic data and Feder
 | Samaa Zaman | Social media and news |
 | Prince Annor | Modeling and statistics |
 | Vivian Yin | Software infrastructure |
-
-## Background
-
-[Jetstream](https://bsky.network/docs/jetstream) is Bluesky's live feed. The recorder opens one connection, and events keep arriving. Each event says that a post was created, updated or deleted, and has a position number (`seq`). The recorder asks for post events only. The documented feed filters do not include keywords, so the code matches keywords itself.
-
-## What it does
-
-1. **Loads the filters** from `config/filters.toml` and keeps a copy for that filter version.
-2. **Checks free disk space.**
-3. **Reads the files already saved**, so it knows which posts and changes it has.
-4. **Connects to the feed**, from the saved position if there is one. The first run starts with new posts only.
-5. **Handles each event:** keeps it or skips it, and adds kept events to the day's file.
-6. **Saves its position** about every 5 seconds while events arrive, and when a connection ends. The position only moves past events that have been handled.
-7. **Reconnects** if the connection drops or is silent for 30 seconds. It waits 1 second, then doubles the wait up to 60 seconds. An understood event resets the wait.
-
-It runs until you stop it, or for a number of seconds if you give one.
-
-While it runs it also:
-
-- **Writes a heartbeat** to `data/state/heartbeat.json` every 15 seconds and whenever its state changes. The state is `starting`, `connecting`, `connected`, `reconnecting`, `finished`, `stopped`, `halted` or `crashed`. The heartbeat also has the position, the counts so far and the free disk space.
-- **Counts every event it receives by type** (creations, updates and deletions), including the ones it skips. The counts are in the heartbeat and the progress lines.
-- **Allows one copy at a time.** `data/state/recorder.pid` holds the running copy's process ID. A second copy that finds a live recorder there halts without changing anything.
-
-**How a run ends** (the exit code is what the restart setup uses):
-
-| Ending | Exit code | Restarted by launchd? |
-|---|---|---|
-| Control+C, or the time given ran out | 0 | No |
-| **Halted**: free space below the stop limit, damaged position file, missing or empty filter or settings file, or another copy running | 0 | No. The watchdog reports it |
-| **Crashed**: any other error, such as a failure to save | 1 | Yes, after at least 30 seconds |
-
-The recorder never deletes saved posts.
-
-## What is kept
-
-A new or updated post matches if a keyword appears in:
-- the post text
-- its tags
-- the title or description of a link card
-
-Image descriptions, link addresses, quoted post text and author names are **not** searched. All languages are included.
-
-Matching ignores case, treats punctuation as spaces, and matches whole words or phrases only (`nfl` does not match `inflation`). Plurals and other word forms must be listed. A match can be a passing mention.
-
-For a post already saved, **later updates and deletions are also saved**, even without a keyword. They are added as new lines, and earlier lines stay unchanged. Deletions of posts we never saved are skipped.
-
-A repeated event is not saved twice. A repeat has the same post address, operation and version (`rev`).
-
-## Saved files
-
-```
-data/
-  matched/posts-YYYY-MM-DD.jsonl   saved events, one JSON entry per line
-  filters/<version>.toml           the filters used
-  state/position.txt               where to resume
-  state/last_collection.txt        the feed time of the event at the saved position
-  state/heartbeat.json             the recorder's current state, read by the watchdog
-  state/recorder.pid               process ID of the running copy
-  logs/recorder.log                starts, connections, problems, progress
-  logs/recorder.out.log            what the recorder printed (launchd setup only)
-  logs/recorder.err.log            its error output (launchd setup only)
-  logs/watchdog.log                watchdog results (launchd setup only)
-```
-
-The date in a file name is the day the event **arrived** (UTC).
-
-| Field | Meaning |
-|---|---|
-| `received_at` | Arrival time from our computer's clock (UTC). After a resume, it can be well after the feed time |
-| `feed_time`, `witnessed_at` | The feed's `time` and `witnessedAt` values. We have not confirmed how they differ |
-| `created_at` | Creation time written by the author's app. Do not assume it is accurate. Empty for deletions |
-| `operation` | `create`, `update` or `delete` |
-| `uri` | The post's address |
-| `change_id` | Address, operation and version, used to spot repeats |
-| `seq` | The feed's position number |
-| `filter_version` | Filters in use when the line was saved |
-| `matched_keywords`, `matched_in` | What matched and where. Empty if kept only because the post was saved before |
-| `event` | The event's content as sent by the feed |
-
-A filter version is a short ID made from the filter file. Any edit, including to a comment, creates a new one. Changing filters does not recheck earlier posts, and the saved position carries over.
-
-## Setup
-
-Requires [Julia](https://julialang.org/downloads/) (developed with 1.12). Run all commands from this folder. Install the packages:
-
-```
-julia --project=. -e 'using Pkg; Pkg.instantiate()'
-```
-
-The packages are [HTTP.jl](https://github.com/JuliaWeb/HTTP.jl) and [JSON.jl](https://github.com/JuliaIO/JSON.jl), listed in `Project.toml`.
-
-## Run
-
-Needs an internet connection. No account or API key was needed in our November 30, 2026 check.
-
-```
-julia --project=. --startup-file=no scripts/record.jl 120     # about 120 seconds
-julia --project=. --startup-file=no scripts/record.jl         # until you press Control+C
-```
-
-A second copy halts if the first is still running. Control+C ends it immediately. The next run resumes from the last saved position, and repeats are skipped. The computer must stay awake to keep collecting.
-
-## Running by itself (macOS)
-
-`scripts/launchd.sh` sets up two background jobs for the logged-in user, using macOS's built-in launchd. Run it from anywhere, with `bash`:
-
-```
-bash scripts/launchd.sh install     # create both jobs and start them
-bash scripts/launchd.sh status      # are they loaded? then one health check
-bash scripts/launchd.sh show        # print the job files without installing anything
-bash scripts/launchd.sh uninstall   # stop and remove both jobs (saved data stays)
-```
-
-| Job | What it does |
-|---|---|
-| Recorder | Starts at login. Restarts after a crash (exit code 1), at most once every 30 seconds. Runs under `caffeinate -i` so the Mac does not go to sleep from being idle |
-| Watchdog | Runs every 10 minutes and raises a macOS notification if the recorder needs attention (see below) |
-
-Before installing:
-- Stop any copy you started by hand.
-- Run it by hand once for a short time first (`scripts/record.jl 120`) to confirm that the packages and settings work.
-
-Things to know:
-- These are per-user jobs. They start **when the user logs in**, not at power-on. After a reboot, the Mac must log in (automatic login, or a person) before recording resumes.
-- Closing a laptop's lid, a full shutdown, or a power cut stops recording. Nothing alerts anyone when the whole Mac is off.
-- A notification only helps if someone sees that Mac's screen. The watchdog's text is also in `data/logs/watchdog.log`.
-- A **halted** recorder is not restarted. Read the reason in the watchdog output or `data/logs/recorder.log`, fix it, then run `bash scripts/launchd.sh install` again.
-- **Stopping the job** with `uninstall` sends a termination signal. We have not checked whether Julia finishes cleanly on it. At most about 5 seconds of position progress can be lost, and the next start resumes from the saved position.
-
-## Watchdog
-
-```
-julia --project=. --startup-file=no scripts/watchdog.jl        # one check; exit code 0 means healthy
-```
-
-It reads `data/state/heartbeat.json` and reports as **unhealthy** when:
-- the heartbeat is older than 120 seconds (dead or stuck)
-- the state is `halted` or `crashed`
-- the state is `connected`, `connecting` or `reconnecting` but no event has arrived for 180 seconds (the live feed normally sends many per second). This also catches a recorder that keeps retrying while the feed is down. On 2026-12-07 the feed returned "status 503" and went silent for several minutes, and the recorder kept retrying, so the first version of the watchdog would have called that healthy.
-
-It also shows the last few warnings and errors from the log. It treats `stopped` and `finished` as healthy, because the recorder ended on purpose. The limits can be changed with `STALE_SECONDS` and `QUIET_SECONDS`. `NOTIFY=1` turns on the macOS notification (the launchd job sets it).
-
-## Settings
-
-- `config/filters.toml`: keywords. **The current ones are temporary test values.**
-- `config/settings.toml`: data folder and free-space limits. The limits (warn below 10 GB, stop below 2 GB) are placeholders.
-
-## Tests
-
-```
-julia --project=. test/runtests.jl
-```
-
-The tests use made-up events and a pretend feed. They also cover the heartbeat, the one-copy lock, exit codes and the watchdog's checks. They do not connect to Bluesky, do not test launchd, and do not run the recorder as a separate process. Warnings and errors printed during the tests are expected. Check the final summary.
-
-## Testing so far
-
-All on a Mac on November 30, 2026, with the temporary keywords.
-
-- **Tests:** all passed.
-- **First live run (120 seconds):** one connection, 3,182 events, 4 saved (3 creations, 1 update), none unrecognized. A separate script confirmed that each saved post contains its reported keyword. It did not check skipped posts for missed matches.
-- **Resume run (120 seconds, started about 93 seconds after the first ended):** it resumed from the saved position with no "possible gap" warning. Some saved posts had feed times from while the recorder was stopped, so the feed replayed them. It received 69,366 events and saved 15, none unrecognized.
-- **Saved file after both runs:** 19 lines, no repeated changes, positions in increasing order.
-
-**Unexplained burst:** the resume run received 67,642 events in its first minute and 1,724 in its second. The first run received about 1,600 per minute. Positions in the saved file suggest much of the extra arrived around 06:30:12 to 06:30:14 UTC (feed time). Skipped events are not stored or counted by type, so we do not know what they were.
-
-A network drop during a run has not been tested against the real feed, and these runs do not show that nothing was missed.
-
-## Connection check
-
-```
-julia --project=. --startup-file=no scripts/check_feed.jl
-```
-
-It listens briefly, tests resuming, and prints a summary without saving feed data. On November 30, 2026, one run of about 15 seconds on a Mac:
-- received 403 events (381 creations, 22 deletions, no updates)
-- showed 0.011 to 0.682 seconds (middle value 0.081) between feed time and the Mac's clock, which also includes any clock error
-- re-sent the last event after resuming
-- received data at a rate of about 2.4 GB per day, for all post events before keyword filtering
-
-This short sample does not show typical traffic or delay. The 2.4 GB is download traffic, not the size of saved matches.
-
-## Code layout
-
-| File | Contents |
-|---|---|
-| `src/Recorder.jl` | The recorder |
-| `scripts/record.jl` | Starts the recorder |
-| `scripts/check_feed.jl` | Connection check |
-| `scripts/watchdog.jl` | Health check that reads the heartbeat |
-| `scripts/launchd.sh` | Installs the macOS background jobs |
-| `config/` | Filters and settings |
-| `test/runtests.jl` | Tests |
-| `docs/superpowers/plans/` | Plans for version 1 and version 2 |
-
-## Limits
-
-- Posts can be **permanently missed** if the recorder is down longer than the feed's replay window (length not documented), or if the keywords do not match.
-- **Tested 2026-12-07:** when the saved position was a week old, the feed refused every resume with "status 400" and the recorder never connected. The recorder now gives up on a refused position after 3 refusals in a row, starts from new posts, logs a loud "refused to resume" warning, counts a gap in `state/heartbeat.json`, and keeps the old position in `data/state/position.txt.rejected`. Posts from the stopped period are lost. A dropped network does not trigger this, and the recorder keeps waiting for its saved position. We still do not know exactly how old a position can be before the feed refuses it, and the recorder cannot detect every other kind of gap.
-- An unrecognized message is counted and not saved. The first 20 per run are logged. If a later event is understood, the position moves past the unrecognized one.
-- Saved positions belong to the feed server in the code. Do not change the server address without resetting the position.
-- A half-written line left by a crash is skipped and left in the file. Analysis code must allow for this.
-- Memory use and startup time grow as saved data grows.
-
-## Not built yet
-
-- A real-Mac test of the launchd setup (written, not yet run)
-- Starting at power-on instead of at login (this needs an administrator-level service)
-- An outside alert if the machine is off
-- Replay of missed history
-- A command to filter saved data again (posts that did not match are not kept)
-
-Sentiment scoring and analysis are not part of this recorder.
-
-## Open items
-
-- Choose final keywords and which fields to search
-- Run a longer test, including a real disconnect
-- Find the exact replay window (a week-old position is refused; the cutoff is unknown)
-- Decide with the professor whether the recorder should start at login (as now) or at power-on, and whether the Mac can have automatic login
-- Check the Design Basis Memo for data format, package layout and retention rules
-- Check Bluesky's terms for storing posts, handling deletions and publishing data. We currently keep the earlier text of deleted posts
-- Confirm the deployment machine's operating system, storage and uptime
-
-Do not commit collected data, logs, passwords or access tokens.
