@@ -88,7 +88,7 @@ julia --project=. --startup-file=no scripts/watchdog.jl
 bash scripts/launchd.sh install
 ```
 
-A recorder started again resumes from its saved position in the live feed. The background jobs of `bash scripts/launchd.sh install` start the recorder at login, start the recorder again after a crash, and run the watchdog every 10 minutes, which shows a macOS notification when the recorder needs attention. The command `bash scripts/launchd.sh uninstall` stops and removes both jobs, and leaves the saved posts in place.
+A recorder started again resumes from its saved position in the live feed. The background jobs of `bash scripts/launchd.sh install` start the recorder at login, start the recorder again after a crash, and run the watchdog every 10 minutes, which shows a macOS notification when the recorder needs attention. The command `bash scripts/launchd.sh uninstall` stops and removes both jobs, and leaves the saved posts in place. The [recorder guide](docs/src/recorder.md) gives the files that the recorder writes, the fields of a saved line, the exit codes, and the rules of the watchdog.
 
 ## The gap filler
 
@@ -133,6 +133,7 @@ The package leaves out these parts of Bluesky. Each answer is the one Bluesky ga
 | `scripts/` | The commands of the recorder, the watchdog, the gap filler, the background jobs, and the check of the live feed |
 | `config/` | The keywords, the settings of the recorder, and the credentials template |
 | `bluesky-mcp/` | The MCP server for an AI assistant |
+| `docs/` | The documentation site: the pages in `docs/src/` and the build file `docs/make.jl` |
 | `test/` | The tests, with saved answers of Bluesky in `test/fixtures/` |
 
 ## Tests
@@ -145,7 +146,14 @@ The tests send no request to Bluesky. The tests use saved answers of Bluesky, an
 
 ## Documentation
 
-The documentation site, `https://varnerlab.github.io/bluesky-sdk`, holds a getting-started guide, a page for each area of endpoints, a guide to the recorder and the gap filler, and a reference of every function and type.
+The documentation site, `https://varnerlab.github.io/bluesky-sdk`, holds a [getting-started guide](docs/src/getting_started.md), a page for each area of endpoints, a [guide to the recorder and the gap filler](docs/src/recorder.md), and a reference of every function and type. To build the site on this computer, run the two commands from the repository folder.
+
+```bash
+julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+julia --project=docs docs/make.jl
+```
+
+The second command writes the pages as HTML files to the folder `build` of `docs/`, and fails on a missing docstring or a broken link.
 
 ## Project
 

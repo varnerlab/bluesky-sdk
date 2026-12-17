@@ -6,3 +6,7 @@ config/credentials.toml
 
 # the CSV files of the MCP server tool download_data
 bluesky-mcp/downloads/
+
+# the documentation site, which docs/make.jl builds
+docs/build/
+docs/Manifest.toml
