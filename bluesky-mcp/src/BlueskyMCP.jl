@@ -1,0 +1,21 @@
+module BlueskyMCP
+
+    # load external packages -
+    import BlueskySDK # the Bluesky SDK: one endpoint model for each endpoint, and api(...) for the calls
+    import JSON # read and write JSON text: the MCP messages
+    import Dates # the time in the name of a downloaded file
+    import DataFrames # the Bluesky SDK returns each table as a DataFrame
+
+    # what do we want to export?
+    export MyMCPToolModel, MyMCPServerModel
+    export server_configuration, downloads_path
+    export process_message, serve, build_bluesky_server
+
+    # load my codes. The Bluesky calls go through the BlueskySDK package -
+    include("Types.jl")     # the MCP tool and server models
+    include("Factory.jl")   # build(...) for tools and servers
+    include("Utility.jl")   # the configuration, the credentials, the tables that the server keeps, and the CSV file
+    include("Tools.jl")     # what every tool needs: the arguments, the input schema, and the rows of a result
+    include("Catalog.jl")   # the instructions of the server, and build_bluesky_server(...), which collects the tools
+    include("Server.jl")    # the MCP server: process one message, and the server loop
+end

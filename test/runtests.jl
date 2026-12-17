@@ -25,4 +25,5 @@ using Test
     include("atproto.jl")
     include("operations.jl")
     include("backfill.jl")
+    include("mcp.jl")
 end
