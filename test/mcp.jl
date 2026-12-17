@@ -751,4 +751,108 @@ end
         @test client.handle == "account.test"
         @test isnothing(problem) == true
     end
+
+    # ----------------------------------------------------------------- the tools named for a task
+    @testset "tools/list names every tool with a description and an object schema" begin
+        server = mcp_server(nowhere);
+        tools = mcp_request(server, "tools/list")["result"]["tools"];
+        tool_names = String[];
+        for tool ∈ tools
+            push!(tool_names, tool["name"]);
+            @test isempty(tool["description"]) == false
+            @test tool["inputSchema"]["type"] == "object"
+            @test tool["inputSchema"]["additionalProperties"] == false
+            @test occursin(r"^[a-z_]+$", tool["name"]) == true
+            for (name, property) ∈ tool["inputSchema"]["properties"]
+                @test isempty(property["description"]) == false
+            end
+        end
+        @test tool_names == ["describe_endpoint", "download_data", "get_author_feed", "get_followers", "get_follows",
+            "get_post_thread", "get_posts", "get_profile", "get_quotes", "get_trending_topics", "get_trends",
+            "list_endpoints", "read_endpoint", "search_accounts", "search_posts"]
+
+        # a tool that reads one endpoint takes the fields of the endpoint, first_row, and columns -
+        schemas = Dict{String,Any}();
+        for tool ∈ tools
+            schemas[tool["name"]] = tool["inputSchema"];
+        end
+        @test schemas["search_posts"]["required"] == ["q"]
+        @test schemas["get_posts"]["required"] == ["uris"]
+        @test schemas["get_posts"]["properties"]["uris"]["type"] == "array"
+        @test schemas["search_posts"]["properties"]["columns"]["items"]["type"] == "string"
+        endpoints = server.configuration["endpoints"];
+        for (tool, endpoint) ∈ [("search_posts", "FeedSearchPosts"), ("get_author_feed", "FeedGetAuthorFeed"),
+            ("get_post_thread", "FeedGetPostThread"), ("get_posts", "FeedGetPosts"), ("get_quotes", "FeedGetQuotes"),
+            ("get_profile", "ActorGetProfile"), ("search_accounts", "ActorSearchActors"),
+            ("get_followers", "GraphGetFollowers"), ("get_follows", "GraphGetFollows"),
+            ("get_trends", "UnspeccedGetTrends"), ("get_trending_topics", "UnspeccedGetTrendingTopics")]
+            fields = ["first_row", "columns"];
+            for field ∈ endpoints[endpoint]["fields"]
+                push!(fields, field["name"]);
+            end
+            @test sort(collect(keys(schemas[tool]["properties"]))) == sort(fields)
+        end
+
+        # the instructions name the tools and the arguments that a language model starts with -
+        instructions = mcp_request(server, "initialize")["result"]["instructions"];
+        for word ∈ ["search_posts", "cursor", "first_row", "columns", "download_data", "domain", "link_uri", "indexedAt"]
+            @test occursin(word, instructions) == true
+        end
+    end
+
+    @testset "the post, account, and trend tools return the default columns of their endpoint" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            post = "at://did:plc:user1/app.bsky.feed.post/1";
+            post_columns = BlueskyMCP.POST_TOOL_COLUMNS;
+            account_columns = BlueskyMCP.ACCOUNT_TOOL_COLUMNS;
+            cases = [("search_posts", Dict{String,Any}("q" => "inflation"), "posts", post_columns),
+                ("get_author_feed", Dict{String,Any}("actor" => "bsky.app"), "posts", vcat(post_columns, ["reply_parent_uri", "reason"])),
+                ("get_post_thread", Dict{String,Any}("uri" => post), "posts", vcat(["depth", "parent_uri"], post_columns)),
+                ("get_posts", Dict{String,Any}("uris" => [post]), "posts", post_columns),
+                ("get_quotes", Dict{String,Any}("uri" => post), "posts", post_columns),
+                ("get_profile", Dict{String,Any}("actor" => "bsky.app"), "accounts", BLUESKY_ACTOR_COLUMNS),
+                ("search_accounts", Dict{String,Any}("q" => "news"), "accounts", account_columns),
+                ("get_followers", Dict{String,Any}("actor" => "bsky.app"), "accounts", account_columns),
+                ("get_follows", Dict{String,Any}("actor" => "bsky.app"), "accounts", account_columns),
+                ("get_trends", Dict{String,Any}(), "trends", nothing),
+                ("get_trending_topics", Dict{String,Any}(), "trends", nothing)];
+            for (tool, arguments, key, columns) ∈ cases
+                (failed, result) = mcp_call(server, tool, arguments);
+                @test failed == false
+                @test result["count"] > 0
+                if (isnothing(columns) == false)
+                    @test sort(collect(keys(result[key][1]))) == sort(columns)
+                end
+            end
+            @test counts.sign_ins == 1
+
+            # the trend tools return every column, as read_endpoint does -
+            (failed, trends) = mcp_call(server, "get_trends");
+            (failed, rows) = mcp_call(server, "read_endpoint", read_call("UnspeccedGetTrends", Dict{String,Any}()));
+            @test sort(collect(keys(trends["trends"][1]))) == sort(collect(keys(rows["rows"][1])))
+
+            # the result of search_posts holds the estimate of the matches, and columns picks other columns -
+            (failed, result) = mcp_call(server, "search_posts", Dict{String,Any}("q" => "inflation",
+                "columns" => ["uri", "embed"]));
+            @test failed == false
+            @test sort(collect(keys(result["posts"][1]))) == ["embed", "uri"]
+            @test result["metadata"]["hitsTotal"] == JSON.parse(String(fixture("app.bsky.feed.searchPosts.json")))["hitsTotal"]
+
+            # a field goes into the request, and a name that the endpoint does not have is refused by name -
+            (failed, result) = mcp_call(server, "search_posts", Dict{String,Any}("q" => "inflation",
+                "domain" => "reuters.com", "since" => "2026-12-08"));
+            @test failed == false
+            @test occursin("domain=reuters.com", asked[end]) == true
+            @test occursin("since=2026-12-08", asked[end]) == true
+            (failed, text) = mcp_call(server, "search_posts", Dict{String,Any}("q" => "inflation", "colour" => "red"));
+            @test failed == true
+            @test occursin("colour", text) == true
+            (failed, text) = mcp_call(server, "search_posts");
+            @test failed == true
+            @test occursin("q", text) == true
+        finally
+            close(stand_in);
+        end
+    end
 end

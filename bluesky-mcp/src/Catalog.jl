@@ -9,7 +9,27 @@
 # the instructions that the server sends to the host, which can pass them to its language model -
 const SERVER_INSTRUCTIONS = """
 Tools for Bluesky, a social network whose posts, accounts, and follows are public. The server reads Bluesky. It
-changes nothing.""";
+changes nothing, and it leaves out the methods that read the account's private settings and lists.
+Posts: search_posts searches every post, and needs the signed-in account of the server. get_author_feed reads the
+posts of one account, get_post_thread the thread around a post, get_posts up to 25 posts, and get_quotes the posts
+that quote a post. Name an account by its handle, e.g., bsky.app, or its DID, and a post by the uri column of a
+post row, an at:// address.
+Search: the q text of search_posts follows the Lucene query syntax that Bluesky recommends, e.g., words and
+"quoted phrases". since and until take a date, e.g., 2026-12-08, or a UTC time, e.g., 2026-12-08T14:00:00Z.
+domain finds the posts that link to a site, such as a news site, e.g., reuters.com.
+Columns: a post row holds the address and the title of a shared link in link_uri and link_title. indexedAt is the
+time Bluesky received a post, the time to compare with market data. record_createdAt is the time the author's app
+put in the post, which the app can set to any time. The columns argument picks the columns of the rows, e.g.,
+["uri", "embed"].
+Accounts: get_profile reads one profile, with the counts of followers, follows, and posts. search_accounts,
+get_followers, and get_follows list accounts. Trends: get_trends and get_trending_topics read what is trending.
+Every read endpoint of the Bluesky SDK can be called: list_endpoints finds an endpoint, describe_endpoint lists its
+arguments, and read_endpoint calls it.
+A long result comes in blocks. When a result says truncated = true, call the tool again with first_row set to its
+next_first_row. Bluesky returns a list in pages: next_cursor is the cursor of the next page, which the cursor
+argument takes. download_data saves up to 100 pages of a list to a CSV file and returns the path of the file.
+Bluesky limits how often one computer calls it. A request that Bluesky refuses (HTTP 429) returns an error that
+says to call the tool again in a few minutes.""";
 
 # --- PUBLIC METHODS BELOW HERE -------------------------------------------------------------------------------- #
 """
@@ -33,6 +53,9 @@ function build_bluesky_server(configuration::Dict{String,Any})::MyMCPServerModel
 
     # collect the tools of each area -
     tools = Array{MyMCPToolModel,1}();
+    _add_posts_tools!(tools, endpoints);
+    _add_accounts_tools!(tools, endpoints);
+    _add_trends_tools!(tools, endpoints);
     _add_general_tools!(tools, endpoints);
 
     # build the server -

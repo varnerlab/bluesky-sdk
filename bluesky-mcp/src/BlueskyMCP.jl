@@ -18,7 +18,10 @@ module BlueskyMCP
     include("Tools.jl")     # what every tool needs: the arguments, the input schema, and the rows of a result
     include("Endpoints.jl") # the list of the endpoints, read from the SDK, and the step from JSON arguments to an endpoint model
     include("Calls.jl")     # how every tool calls Bluesky: one block of the table of an endpoint, and the cursor of the next page
-    include(joinpath("catalog", "General.jl")) # the tools that reach every endpoint, and the download tool
+    include(joinpath("catalog", "Posts.jl"))    # the tools that search and read posts
+    include(joinpath("catalog", "Accounts.jl")) # the tools that read profiles, search accounts, and list followers and follows
+    include(joinpath("catalog", "Trends.jl"))   # the tools that read the trends of Bluesky
+    include(joinpath("catalog", "General.jl"))  # the tools that reach every endpoint, and the download tool
     include("Catalog.jl")   # the instructions of the server, and build_bluesky_server(...), which collects the tools
     include("Server.jl")    # the MCP server: process one message, and the server loop
 end
