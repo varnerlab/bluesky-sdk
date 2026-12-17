@@ -3,7 +3,7 @@ BlueskySDK = "5d736c4c-3915-4ab2-8f43-b136dc087dab"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 
 [sources]
-BlueskySDK = {path = "/Users/jdv27/Desktop/bluesky-api-sdk"}
+BlueskySDK = {path = ".."}
 
 [compat]
 Documenter = "1"

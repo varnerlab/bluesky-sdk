@@ -260,3 +260,151 @@ end
         end
     end
 end
+
+"""
+    section_text(text::String, heading::String) -> String
+
+The text of the section `## heading` of `text`, up to the next `## ` heading,
+or `""` when `text` has no such section.
+"""
+function section_text(text::String, heading::String)::String
+
+    lines = split(text, '\n');
+    inside = false;
+    kept = String[];
+    for line ∈ lines
+
+        # a heading of the second level starts or ends the section -
+        if (startswith(line, "## ") == true)
+            inside = (strip(line[4:end]) == heading);
+            continue;
+        end
+        if (inside == true)
+            push!(kept, String(line));
+        end
+    end
+
+    return join(kept, '\n');
+end
+
+@testset "docs: the commands, the tables, and the facts that the review of plan 4 checked" begin
+
+    readme = read(joinpath(DOCS_ROOT, "README.md"), String);
+    guide = read(joinpath(DOCS_ROOT, "docs", "src", "recorder.md"), String);
+    source = joinpath(DOCS_ROOT, "docs", "src");
+
+    # every script or build file that a command runs is in the repository -
+    pages = [readme, guide, read(joinpath(source, "getting_started.md"), String)];
+    for text ∈ pages
+        for command ∈ code_commands(text)
+            for found ∈ eachmatch(r"(\S+\.(?:jl|sh))(?:\s|$)", command)
+                @test ispath(joinpath(DOCS_ROOT, found.captures[1])) == true
+            end
+            # the gap filler's command always takes arguments -
+            @test strip(command) != "julia --project=. --startup-file=no scripts/backfill.jl"
+        end
+    end
+
+    # each row of the README's endpoint table names the methods of the area's models -
+    @testset "the methods of $(area.label)" for area ∈ README_AREAS
+        row = "";
+        for line ∈ split(readme, '\n')
+            if (startswith(line, "| $(area.label) | ") == true)
+                row = String(line);
+            end
+        end
+        cells = split(row, '|');
+        listed = Set{String}();
+        if (length(cells) >= 4)
+            for found ∈ eachmatch(r"`([A-Za-z0-9.]+)`", cells[4])
+                push!(listed, String(found.captures[1]));
+            end
+        end
+        expected = Set{String}();
+        for model ∈ filter(model -> model <: area.type, exported_models())
+            push!(expected, BlueskySDK._method(model));
+        end
+        @test listed == expected
+    end
+
+    # a mark of the endpoint table is escaped, so that GitHub does not read two marks as emphasis -
+    @test occursin(r"`\*", readme) == false
+    @test count("`\\*", readme) == count(model -> BlueskySDK._host_kind(model) == :account, exported_models())
+
+    # the pages of docs/make.jl that a comment leaves out do not count -
+    make = read(joinpath(DOCS_ROOT, "docs", "make.jl"), String);
+    listed = String[];
+    for line ∈ split(make, '\n')
+        if (startswith(strip(line), "#") == false)
+            for found ∈ eachmatch(r"\"([A-Za-z0-9_/]+\.md)\"", line)
+                push!(listed, String(found.captures[1]));
+            end
+        end
+    end
+    @test ("recorder.md" in listed) == true
+    @test length(listed) == 3 + length(README_AREAS) + 6
+
+    # both methods of stop!, and the one method of download, by their exact signatures -
+    entries = docs_entries(source);
+    @test ("stop!(::BlueskyStream)" in entries) == true
+    @test ("stop!(::BlueskyRecorder)" in entries) == true
+    @test ("download(::BlueskyClient, ::AbstractBlueskyEndpointModel, ::AbstractString)" in entries) == true
+
+    # the steps before an event check that the recorder is connected, and name the command for a computer that is not a Mac -
+    @test occursin("`connected`", section_text(readme, "The recorder")) == true
+    @test occursin("`connected`", section_text(guide, "Record the posts around an event")) == true
+    @test occursin("julia --project=. --startup-file=no scripts/record.jl`", section_text(guide, "Record the posts around an event")) == true
+
+    # a replayed post has a late received_at -
+    @test occursin("replay", section_text(readme, "The recorder")) == true
+    @test occursin("replay", section_text(guide, "Saved files")) == true
+
+    # the address uri joins the two folders, and a new post that matches no keyword is the one that is not saved -
+    @test occursin("`uri`", section_text(readme, "The gap filler")) == true
+    @test occursin("A post that matched no keyword while the recorder ran is not saved", readme) == false
+
+    # a skipped gap, a capped hour, the whole hours of a search, and a post with two versions -
+    filler = section_text(guide, "Gap filler");
+    @test occursin("`capped = true`", filler) == true
+    @test occursin("max_pages", filler) == true
+    @test occursin("`indexed_at`", filler) == true
+    @test occursin("skips a gap", filler) == true
+
+    # the position passes every handled event, and the refusal is written at the next event -
+    @test occursin("never past a post that the recorder has not saved", guide) == false
+    @test occursin("not yet saved or passed over", section_text(guide, "What the recorder does")) == true
+
+    # a filter file that cannot be opened crashes the recorder; the reason of a halt is in the watchdog's report -
+    ends = section_text(guide, "How a run ends");
+    @test occursin("cannot be opened", ends) == true
+    @test occursin("read the reason in `data/logs/recorder.log`", guide) == false
+
+    # the docs project finds the package by a relative path, and the commands keep that path -
+    project = read(joinpath(DOCS_ROOT, "docs", "Project.toml"), String);
+    @test occursin("path = \"..\"", project) == true
+    @test occursin("/Users/", project) == false
+    @test occursin("Pkg.develop(path=\".\")", readme) == true
+    @test occursin("Pkg.develop(path=\".\")", read(joinpath(DOCS_ROOT, ".github", "workflows", "Docs.yml"), String)) == true
+
+    # the example of the Label area has the shape that Bluesky answers -
+    @test occursin("sources", read(joinpath(source, "endpoints", "label.md"), String)) == true
+
+    # the limits of the recorder: the date of the change of matching, a half-written line, and the replay window -
+    limits = section_text(guide, "Limits");
+    @test occursin("2026-12-16", limits) == true
+    @test occursin("not valid JSON", limits) == true
+    @test occursin("scripts/check_feed.jl", limits) == true
+
+    # the section "Not covered" names each method, and claims only what the checks showed -
+    covered = section_text(readme, "Not covered");
+    for name ∈ ["getOnboardingSuggestedStarterPacksSkeleton", "getOnboardingSuggestedUsersSkeleton", "getSuggestedFeedsSkeleton",
+        "getSuggestedStarterPacksSkeleton", "getSuggestedUsersForDiscoverSkeleton", "getSuggestedUsersForExploreSkeleton",
+        "getSuggestedUsersForSeeMoreSkeleton", "getSuggestedUsersSkeleton", "getSuggestionsSkeleton", "getTrendsSkeleton",
+        "searchActorsSkeleton", "searchPostsSkeleton", "searchStarterPacksSkeleton", "getAtmosphereActivityRecommendations",
+        "getAtmosphereApps", "getAtmosphereExploreArticleRecommendations", "getAtmosphereExploreGalleryRecommendations",
+        "getAtmosphereExploreTab", "getAtmosphereRecommendedActivity", "getAtmosphereTimelineV2"]
+        @test occursin(name, covered) == true
+    end
+    @test occursin("No host runs", covered) == false
+    @test occursin("Jetstream sends the same events", covered) == false
+end

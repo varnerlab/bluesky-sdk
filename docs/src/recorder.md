@@ -5,9 +5,9 @@ The recorder saves the posts of Jetstream, Bluesky's live feed, that match the k
 ## Record the posts around an event
 
 1. Write the event's keywords in `config/filters.toml`. The file holds temporary test values.
-2. Run the recorder for 120 seconds with `julia --project=. --startup-file=no scripts/record.jl 120`, to check that the packages and the settings work.
-3. Start the recorder some days before the event with `bash scripts/launchd.sh install`, and let the recorder run past the event.
-4. Check the recorder with `julia --project=. --startup-file=no scripts/watchdog.jl`, which exits with the code 0 when the recorder is healthy.
+2. Run the recorder for 120 seconds with `julia --project=. --startup-file=no scripts/record.jl 120`, to check that the packages and the settings work. Stop any other recorder that you started by hand, so that the new recorder can lock the data folder.
+3. Start the recorder some days before the event, and let the recorder run past the event. On a Mac, the command `bash scripts/launchd.sh install` runs the recorder as a background job. On another computer, run the command `julia --project=. --startup-file=no scripts/record.jl` in a terminal that stays open.
+4. Run `julia --project=. --startup-file=no scripts/watchdog.jl` twice, a few minutes apart. Each report must show the state `connected`, and the position must move between the two reports. The watchdog also exits with the code 0 after a run that ended on purpose, which records nothing. The line `Recorder started. filter_version=<version>` in `data/logs/recorder.log` names the version of the filters in use.
 5. After the event, fill the gaps that the recorder noted with `julia --project=. --startup-file=no scripts/backfill.jl --gaps`, and fill the time before the recorder started with `julia --project=. --startup-file=no scripts/backfill.jl <start> <stop>`, two UTC times such as `2026-12-07T06:00:00Z`.
 
 ## Keywords
@@ -28,13 +28,13 @@ A run reads the settings and the filters, checks the free space, and reads the s
 
 The recorder saves each new post that matches a keyword. For a saved post, the recorder also saves each later edit and deletion, even when the edit matches no keyword, as a new line; earlier lines stay as they are. A deletion of a post that the recorder never saved is passed over. A change that arrives twice, with the same post address, operation, and version, is saved once. The recorder never deletes a saved post.
 
-The recorder saves its position about every 5 seconds, and never past a post that the recorder has not saved. When no message arrives for 60 seconds, the recorder closes the connection and connects again. The first wait before connecting again is 1 second, and each later wait is twice the wait before, up to 60 seconds; a connection that moved the position resets the wait to 1 second.
+The recorder saves its position about every 5 seconds, and never past an event that the recorder has not yet saved or passed over. When no message arrives for 60 seconds, the recorder closes the connection and connects again. The first wait before connecting again is 1 second, and each later wait is twice the wait before, up to 60 seconds; a connection that moved the position resets the wait to 1 second.
 
 Every 15 seconds and at each change of state, the recorder writes a heartbeat to `data/state/heartbeat.json`, with the state, the position, the counts of the run, and the free space. The state is `starting`, `connecting`, `connected`, `reconnecting`, `finished`, `stopped`, `halted`, or `crashed`.
 
 Only one recorder can use a data folder at a time. The recorder locks `data/state/recorder.lock`, and writes its process ID to `data/state/recorder.pid`. A second recorder halts without writing a file.
 
-The recorder adds a line to `data/state/gaps.jsonl` when posts may have been missed: when the first event after a resume comes after the saved position, and when the live feed refuses three times in a row to resume from the saved position. After three refusals, the recorder renames the saved position to `data/state/position.txt.rejected` and starts with new posts. The command `julia --project=. --startup-file=no scripts/backfill.jl --gaps` fills each gap in `data/state/gaps.jsonl`.
+The recorder adds a line to `data/state/gaps.jsonl` when posts may have been missed: when the first event after a resume comes after the saved position, and when the live feed has refused three times in a row to resume from the saved position. After three refusals, the recorder starts with new posts. At the first event that arrives after the refusals, the recorder notes the gap and renames the saved position to `data/state/position.txt.rejected`; until that event arrives, the files of `data/state/` do not show the refusal. The command `julia --project=. --startup-file=no scripts/backfill.jl --gaps` fills each gap in `data/state/gaps.jsonl`.
 
 ## Saved files
 
@@ -56,7 +56,7 @@ data/
   logs/recorder.out.log, recorder.err.log, watchdog.log   the output of the background jobs
 ```
 
-The date in the name of a file of `matched/` is the UTC day the event arrived. The table lists the fields of each line of `matched/`.
+The date in the name of a file of `matched/` is the UTC day the event arrived. An edit that adds a keyword to a post that the recorder never saved is saved as an `update` line, so a post can have no `create` line. The address of a post, `uri`, joins the lines of `matched/` and `backfill/`. The table lists the fields of each line of `matched/`.
 
 | Field | What it holds |
 |---|---|
@@ -71,6 +71,8 @@ The date in the name of a file of `matched/` is the UTC day the event arrived. T
 | `matched_keywords`, `matched_in` | The keywords that matched and where. Empty for an edit or a deletion that the recorder kept because the post was saved before. |
 | `event` | The event as the live feed sent it. |
 
+After a resume, the live feed replays the events that the recorder missed, and the `received_at` of a replayed event is the time of the replay. A line whose `received_at` is well after its `feed_time` came from a replay, so its `received_at` is not the time the post appeared.
+
 ## How a run ends
 
 The command `julia --project=. --startup-file=no scripts/record.jl` exits with one of three codes, which the background job reads.
@@ -78,9 +80,9 @@ The command `julia --project=. --startup-file=no scripts/record.jl` exits with o
 | End | Exit code | Started again by the background job? |
 |---|---|---|
 | Control+C, a stop, or the end of the given time | `0` | No |
-| A halt: free space below `stop_free_gb`, a damaged position file, or a filter or settings file that is missing or cannot be used | `0` | No. The watchdog reports the halt. |
+| A halt: free space below `stop_free_gb`, a damaged position file, or a filter or settings file that is missing or holds a wrong value | `0` | No. The watchdog reports the halt. |
 | Another recorder holds the data folder | `75` | Yes, at most once every 30 seconds |
-| A crash: any other error, such as a save that failed | `1` | Yes, at most once every 30 seconds |
+| A crash: any other error, such as a save that failed or a filter file that cannot be opened | `1` | Yes, at most once every 30 seconds |
 
 ## Background jobs on macOS
 
@@ -93,9 +95,9 @@ bash scripts/launchd.sh show        # print the job files without installing the
 bash scripts/launchd.sh uninstall   # stop and remove both jobs; the saved posts stay
 ```
 
-The recorder job starts the recorder at login, starts the recorder again after an exit code other than `0`, and runs the recorder under `caffeinate -i`, so that the Mac does not sleep while the Mac is idle. The watchdog job runs the watchdog every 10 minutes, and shows a macOS notification when the recorder needs attention.
+The recorder job starts the recorder at login, starts the recorder again after an exit code other than `0`, and runs the recorder under `caffeinate -i`, so that an idle Mac does not go to sleep. The watchdog job runs the watchdog every 10 minutes, and shows a macOS notification when the recorder needs attention.
 
-The jobs start when the user logs in, not when the Mac powers on. A closed laptop lid, a shutdown, or a power cut stops the recording, and nothing reports a Mac that is off. A halted recorder is not started again: read the reason in `data/logs/recorder.log`, fix the cause, and run `bash scripts/launchd.sh install` again.
+The jobs start when the user logs in, not when the Mac powers on. A closed laptop lid, a shutdown, or a power cut stops the recording, and nothing reports a Mac that is off. A halted recorder is not started again: read the reason in the report of the watchdog, which takes the reason from the heartbeat, fix the cause, and run `bash scripts/launchd.sh install` again.
 
 ## Watchdog
 
@@ -105,11 +107,15 @@ The command `julia --project=. --startup-file=no scripts/watchdog.jl` reads `dat
 - the state is `halted` or `crashed`;
 - the recorder runs, but its position has not moved for 180 seconds, so the live feed or the internet is down.
 
-The states `finished` and `stopped` count as healthy, because the run ended on purpose. The variables `STALE_SECONDS` and `QUIET_SECONDS` change the two limits, and `NOTIFY=1` turns on the macOS notification, which the watchdog job sets.
+The states `finished` and `stopped` count as healthy, because the run ended on purpose. The environment variables `STALE_SECONDS` and `QUIET_SECONDS` change the two limits, and `NOTIFY=1` turns on the macOS notification, which the watchdog job sets.
 
 ## Gap filler
 
 The gap filler searches each keyword of `config/filters.toml` in each whole UTC hour of a range, newest posts first, 100 posts to a page, up to 50 pages for one keyword in one hour. Each post that search returns goes through the recorder's own matching. A post that matches, whose address has no `create` line in `matched/`, and that is not in `backfill/` yet, is saved in `data/backfill/`, in the file of the UTC day of its `indexedAt`. The gap filler records each hour that it searched in `data/state/backfill.jsonl`; an hour that had not ended when its search began is searched again by a later run.
+
+The gap filler searches whole UTC hours, so it can save posts from before the start or after the stop of a range; keep the posts of a time window by their `indexed_at`. The gap filler saves a post once for each version, so a post that was edited between two searches can have two lines, with two values of `cid`.
+
+The command `julia --project=. --startup-file=no scripts/backfill.jl --gaps` skips a gap whose `last_collection` is not a time, and prints the time the gap was noted and the command that fills a range of times; run that command with the times of the gap. A keyword that reached 50 pages in one hour gets `capped = true` in the hour's line of `data/state/backfill.jsonl`, and a later run of that command does not search that hour again. To search such an hour deeper, call `backfill!(recorder, client; start = ..., stop = ..., max_pages = 200)` in Julia, with the recorder from `connect_recorder(pwd())` and the client from `load_client("config/credentials.toml")`.
 
 ```bash
 # Fill every gap that the recorder noted in data/state/gaps.jsonl.
@@ -135,4 +141,12 @@ The table lists the fields of each line of `backfill/`.
 | `filter_version`, `matched_keywords`, `matched_in` | As in `matched/`. |
 | `post` | The post as search returned it. |
 
-The command `julia --project=. --startup-file=no scripts/backfill.jl` exits with `0` when the gap filler finished or halted, `1` on a search that still failed after its retries, `2` when the arguments could not be read, and `75` when another gap filler holds the data folder.
+The gap filler's command exits with `0` when the gap filler finished or halted, `1` on a search that still failed after its retries, `2` when the arguments could not be read, and `75` when another gap filler holds the data folder.
+
+## Limits
+
+- The live feed replays past events for a time whose length Bluesky does not document. On 2026-12-07, the live feed refused every resume from a position a week old. A recorder that is down for longer than that time misses the posts of the time it was down, and the gap filler recovers most of those posts through search.
+- On 2026-12-16 the matching changed: since then, the recorder also searches the hashtags of a post's tag facets, and compares the keywords and the text in the Unicode form NFC. Lines saved before 2026-12-16 were matched by the older rule, so the same filter version can have matched different posts before and after that date.
+- A crash can leave a half-written last line in a saved file. The recorder starts its next line on a new line and leaves the half line in place, so analysis code must skip a line that is not valid JSON.
+- The recorder keeps the earlier lines of a post that its author later deleted, with the post's text. Check Bluesky's terms before you publish such text.
+- The command `julia --project=. --startup-file=no scripts/check_feed.jl` listens to the live feed for about 15 seconds, saves nothing, and prints what arrived and whether the live feed sent the event at the last position again when the script resumed. The recorder relies on that repeat to resume without a gap.
