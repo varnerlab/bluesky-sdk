@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bluesky": {
+      "command": "julia",
+      "args": ["--startup-file=no", "--project=.", "bluesky-mcp/server.jl"],
+      "env": {
+        "BLUESKY_MCP_DOWNLOADS": "${BLUESKY_MCP_DOWNLOADS:-}",
+        "BLUESKY_MCP_CREDENTIALS": "${BLUESKY_MCP_CREDENTIALS:-}"
+      }
+    }
+  }
+}

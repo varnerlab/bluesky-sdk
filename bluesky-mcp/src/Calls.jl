@@ -120,8 +120,10 @@ function _next_cursor(table::DataFrames.DataFrame)::Union{Nothing,String}
 end
 
 # Call an endpoint, and return one block of its table, with the columns that the call asks for, or the default
-# columns of the tool. The result also holds the cursor of the next page, the other values of the page, e.g.,
-# hitsTotal, and, when the block ends the page, what to call for the next page -
+# columns of the tool. The result also holds the cursor of the next page, the other values of the page that are
+# not columns of the rows, e.g., hitsTotal, and, when the block ends the page, what to call for the next page. A
+# profile is one object, so each of its values is a value of the page and a column of the row, and the result
+# shows it once, in the row -
 function _read_table(configuration::AbstractDict, model::BlueskySDK.AbstractBlueskyEndpointModel, key::String,
     first_row::Int64, arguments::AbstractDict;
     default_columns::Union{Nothing,Array{String,1}} = nothing)::Dict{String,Any}
@@ -130,10 +132,11 @@ function _read_table(configuration::AbstractDict, model::BlueskySDK.AbstractBlue
     columns = _columns_argument(arguments, names(table); default = default_columns);
     result = _block(table, key, first_row; columns = columns);
 
-    # the other values of the page -
+    # the other values of the page, without the values that are columns of the rows -
+    table_columns = names(table);
     metadata = Dict{String,Any}();
     for name ∈ DataFrames.metadatakeys(table)
-        if (name != "next_cursor")
+        if (name != "next_cursor" && (name in table_columns) == false)
             metadata[name] = _json_value(DataFrames.metadata(table, name));
         end
     end

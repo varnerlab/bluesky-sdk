@@ -439,6 +439,9 @@ end
             @test result["endpoint"] == "ActorGetProfile"
             @test result["count"] == 1
             @test sort(collect(keys(result["rows"][1]))) == sort(BLUESKY_ACTOR_COLUMNS)
+
+            # the metadata of a profile holds no value that a column of the row already holds -
+            @test isempty(intersect(collect(keys(result["metadata"])), BLUESKY_ACTOR_COLUMNS)) == true
             (failed, result) = mcp_call(server, "read_endpoint", read_call("ActorGetProfile",
                 Dict{String,Any}("actor" => "bsky.app"); columns = ["handle"]));
             @test failed == false
@@ -854,5 +857,99 @@ end
         finally
             close(stand_in);
         end
+    end
+    # ----------------------------------------------------------------- the program that a host starts
+    @testset "the downloads folder and the credentials file follow their environment variables" begin
+        root = mktempdir();
+        other = mktempdir();
+
+        # the downloads folder: bluesky-mcp/downloads, or the folder that BLUESKY_MCP_DOWNLOADS names -
+        withenv("BLUESKY_MCP_DOWNLOADS" => nothing) do
+            @test downloads_path(root) == joinpath(root, "downloads")
+        end
+        withenv("BLUESKY_MCP_DOWNLOADS" => "") do
+            @test downloads_path(root) == joinpath(root, "downloads")
+        end
+        withenv("BLUESKY_MCP_DOWNLOADS" => other) do
+            @test downloads_path(root) == other
+        end
+
+        # the credentials file: config/credentials.toml of the repository, or the file that BLUESKY_MCP_CREDENTIALS names -
+        file = joinpath(other, "credentials.toml");
+        withenv("BLUESKY_MCP_CREDENTIALS" => nothing) do
+            @test credentials_path(root) == normpath(joinpath(root, "..", "config", "credentials.toml"))
+        end
+        withenv("BLUESKY_MCP_CREDENTIALS" => "") do
+            @test credentials_path(root) == normpath(joinpath(root, "..", "config", "credentials.toml"))
+        end
+        withenv("BLUESKY_MCP_CREDENTIALS" => file) do
+            @test credentials_path(root) == file
+        end
+    end
+
+    @testset "server.jl speaks MCP on its standard output, and says on its standard error why it cannot sign in" begin
+
+        # start the server as a host does, from another folder, with a credentials file that does not exist, so that
+        # the test never reads the credentials of the repository -
+        script = joinpath(@__DIR__, "..", "bluesky-mcp", "server.jl");
+        project = joinpath(@__DIR__, "..");
+        no_file = joinpath(mktempdir(), "credentials.toml");
+        input = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
+            {"jsonrpc":"2.0","method":"notifications/initialized"}
+            {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+            {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_endpoints","arguments":{"contains":"searchPosts"}}}
+            {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_posts","arguments":{"q":"inflation"}}}
+            """;
+        command = Cmd(`$(Base.julia_cmd()) --startup-file=no --project=$(project) $(script)`; dir = tempdir());
+
+        # Pkg.test() runs this file with a load path that holds the test environment only, and a child process
+        # inherits it. A host starts the server with the load path of the user, so we take the two settings away -
+        command = addenv(command, "JULIA_LOAD_PATH" => nothing, "JULIA_PROJECT" => nothing,
+            "BLUESKY_MCP_DOWNLOADS" => mktempdir(), "BLUESKY_MCP_CREDENTIALS" => no_file);
+        output = IOBuffer();
+        errors = IOBuffer();
+        process = run(pipeline(command; stdin = IOBuffer(input), stdout = output, stderr = errors));
+
+        # the end of the input ends the server -
+        @test process.exitcode == 0
+
+        # one line for each request that has an id, and every line is a JSON-RPC message -
+        lines = split(strip(String(take!(output))), "\n");
+        @test length(lines) == 4
+        answers = [JSON.parse(line) for line ∈ lines];
+        @test [answer["id"] for answer ∈ answers] == [1, 2, 3, 4]
+        @test answers[1]["result"]["serverInfo"]["name"] == "bluesky"
+        @test length(answers[2]["result"]["tools"]) == 15
+        @test answers[3]["result"]["isError"] == false
+        @test answers[3]["result"]["structuredContent"]["count"] == 2
+
+        # search_posts needs sign-in, and the server found no credentials file: an error before any request -
+        @test answers[4]["result"]["isError"] == true
+        @test occursin("needs a signed-in Bluesky account", answers[4]["result"]["content"][1]["text"]) == true
+        line = "bluesky-mcp: the server found no file $(no_file). The tools that need sign-in answer with an error.";
+        @test occursin(line, String(take!(errors))) == true
+    end
+
+    @testset "the registration files name the start command of the server" begin
+        root = joinpath(@__DIR__, "..");
+        start = ["--startup-file=no", "--project=.", "bluesky-mcp/server.jl"];
+        variables = ["BLUESKY_MCP_CREDENTIALS", "BLUESKY_MCP_DOWNLOADS"];
+
+        # Claude Code reads .mcp.json -
+        registration = JSON.parsefile(joinpath(root, ".mcp.json"));
+        @test registration["mcpServers"]["bluesky"]["command"] == "julia"
+        @test registration["mcpServers"]["bluesky"]["args"] == start
+        @test sort(collect(keys(registration["mcpServers"]["bluesky"]["env"]))) == variables
+
+        # Codex reads .codex/config.toml -
+        registration = TOML.parsefile(joinpath(root, ".codex", "config.toml"));
+        @test registration["mcp_servers"]["bluesky"]["command"] == "julia"
+        @test registration["mcp_servers"]["bluesky"]["args"] == start
+        @test registration["mcp_servers"]["bluesky"]["startup_timeout_sec"] >= 60
+        @test registration["mcp_servers"]["bluesky"]["tool_timeout_sec"] == 300
+        @test sort(registration["mcp_servers"]["bluesky"]["env_vars"]) == variables
+
+        # Git ignores the downloaded files -
+        @test ("bluesky-mcp/downloads/" in readlines(joinpath(root, ".gitignore"))) == true
     end
 end

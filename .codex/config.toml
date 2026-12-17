@@ -1,0 +1,9 @@
+# The Bluesky server, for the Codex command-line tool. Codex reads this file when
+# you start it in the repository folder and trust the folder.
+[mcp_servers.bluesky]
+command = "julia"
+args = ["--startup-file=no", "--project=.", "bluesky-mcp/server.jl"]
+env_vars = ["BLUESKY_MCP_DOWNLOADS", "BLUESKY_MCP_CREDENTIALS"] # pass the folder of the downloaded files and the credentials file, if you set them, to the server
+startup_timeout_sec = 120 # Julia loads its packages before the server answers
+tool_timeout_sec = 300 # a download of many pages waits for each page, and a request that Bluesky limits waits for the limit to reset
+default_tools_approval_mode = "prompt" # ask before each tool call
