@@ -345,7 +345,7 @@ end
         @test rows[1]["name"] == "a"
         @test rows[1]["value"] == 1.5
         @test isnothing(rows[2]["value"]) == true
-        @test rows[1]["when"] == "2026-12-12T20:15:00"
+        @test rows[1]["when"] == "2026-12-12T20:15:00Z"
         @test JSON.parse(JSON.json(rows))[2]["name"] == "b"
     end
 
@@ -525,6 +525,67 @@ end
         end
     end
 
+    @testset "no reply holds the app password or a token, even from a tool that returns one" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            # a search signs in, so that the client holds both tokens -
+            (failed, result) = mcp_call(server, "search_posts", Dict{String,Any}("q" => "inflation"));
+            @test failed == false
+            session = server.configuration["client"].session;
+            secrets = ["fake-app-password", session.access_jwt, session.refresh_jwt];
+
+            # a tool whose result holds each secret, and a tool whose error holds each secret -
+            server.tools["echo_secrets"] = BlueskyMCP.build(MyMCPToolModel, (name = "echo_secrets",
+                description = "Returns the secrets.", inputschema = Dict{String,Any}("type" => "object"),
+                handler = (arguments, configuration) -> Dict{String,Any}("values" => secrets)));
+            server.tools["fail_with_secrets"] = BlueskyMCP.build(MyMCPToolModel, (name = "fail_with_secrets",
+                description = "Fails with the secrets.", inputschema = Dict{String,Any}("type" => "object"),
+                handler = (arguments, configuration) -> error(join(secrets, " "))));
+            for name ∈ ["echo_secrets", "fail_with_secrets"]
+                response = mcp_request(server, "tools/call", Dict{String,Any}("name" => name,
+                    "arguments" => Dict{String,Any}()));
+                text = JSON.json(response);
+                for secret ∈ secrets
+                    @test occursin(secret, text) == false
+                end
+                @test occursin("[redacted]", text) == true
+            end
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "a time is written in UTC, with a Z, in a reply and in a CSV file" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            post = JSON.parse(String(fixture("app.bsky.feed.searchPosts.json")))["posts"][1];
+            (failed, result) = mcp_call(server, "search_posts", Dict{String,Any}("q" => "inflation"));
+            @test failed == false
+            @test result["posts"][1]["indexedAt"] == post["indexedAt"]
+            @test result["posts"][1]["record_createdAt"] == post["record"]["createdAt"]
+
+            (failed, result) = mcp_call(server, "download_data", Dict{String,Any}("endpoint" => "FeedSearchPosts",
+                "arguments" => Dict{String,Any}("q" => "inflation"), "file_name" => "times"));
+            @test failed == false
+            @test occursin(post["indexedAt"], read(result["path"], String)) == true
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "get_quotes keeps the address of the quoted post in the metadata" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            page = JSON.parse(String(fixture("app.bsky.feed.getQuotes.json")));
+            (failed, result) = mcp_call(server, "get_quotes", Dict{String,Any}("uri" => page["uri"]));
+            @test failed == false
+            @test result["count"] == length(page["posts"])
+            @test result["metadata"]["uri"] == page["uri"]
+        finally
+            close(stand_in);
+        end
+    end
+
     @testset "a table cut at a page carries the cursor of the next page" begin
         (stand_in, server, asked, counts) = mcp_bluesky();
         try
@@ -533,7 +594,15 @@ end
                 Dict{String,Any}("actor" => "bsky.app")));
             @test failed == false
             @test result["next_cursor"] == cursor
+            @test occursin("\"cursor\": \"$(cursor)\"", result["advice"]) == true
+            @test occursin("in arguments", result["advice"]) == true
+            @test occursin("without first_row", result["advice"]) == true
+
+            # a tool named for a task takes the cursor as its own argument -
+            (failed, result) = mcp_call(server, "get_author_feed", Dict{String,Any}("actor" => "bsky.app"));
+            @test failed == false
             @test occursin("cursor = \"$(cursor)\"", result["advice"]) == true
+            @test occursin("without first_row", result["advice"]) == true
 
             # the same call with the cursor returns the second page -
             second_page = JSON.parse(String(fixture("app.bsky.feed.getAuthorFeed.page2.json")));
@@ -747,6 +816,19 @@ end
         @test startswith(problem, "the server could not read $(missing_path): ") == true
         @test occursin("app_password", problem) == true
 
+        # a file in a folder that the server cannot open: a client without credentials, and the problem says why -
+        locked = joinpath(folder, "locked");
+        mkdir(locked);
+        chmod(locked, 0o000);
+        try
+            locked_path = joinpath(locked, "credentials.toml");
+            (client, problem) = BlueskyMCP.server_client(locked_path);
+            @test isnothing(client.handle) == true
+            @test startswith(problem, "the server could not read $(locked_path): ") == true
+        finally
+            chmod(locked, 0o700);
+        end
+
         # a file with both entries: a client with the credentials, and no problem -
         write(missing_path, "[Credentials]\nbase_url = \"https://bsky.social\"\nhandle = \"account.test\"\n" *
             "app_password = \"fake-app-password\"\n");
@@ -801,6 +883,11 @@ end
         for word ∈ ["search_posts", "cursor", "first_row", "columns", "download_data", "domain", "link_uri", "indexedAt"]
             @test occursin(word, instructions) == true
         end
+
+        # the instructions say that a search can miss posts, and which time since and until compare with -
+        @test occursin("every post", instructions) == false
+        @test occursin("not all", instructions) == true
+        @test occursin("sortAt", instructions) == true
     end
 
     @testset "the post, account, and trend tools return the default columns of their endpoint" begin

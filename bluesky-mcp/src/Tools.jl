@@ -162,12 +162,20 @@ function _columns_argument(arguments::AbstractDict, table_columns::Array{String,
     return columns;
 end
 
+# A time of the Bluesky SDK as text. The SDK keeps each time in UTC, so the text ends with Z, which marks UTC for a
+# program that reads it, e.g., 2026-12-08T14:59:20.346Z -
+function _time_text(value::Dates.DateTime)::String
+    return string(value) * "Z";
+end
+
 # Turn one value of a result into a JSON value: a number, text, true or false, null, a list, or an object. A time
 # becomes text -
 function _json_value(value)
 
     if (isnothing(value) == true || ismissing(value) == true)
         return nothing;
+    elseif (isa(value, Dates.DateTime) == true)
+        return _time_text(value);
     elseif (isa(value, Bool) == true || isa(value, AbstractString) == true)
         return value;
     elseif (isa(value, AbstractFloat) == true)

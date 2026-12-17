@@ -10,13 +10,16 @@
 const SERVER_INSTRUCTIONS = """
 Tools for Bluesky, a social network whose posts, accounts, and follows are public. The server reads Bluesky. It
 changes nothing, and it leaves out the methods that read the account's private settings and lists.
-Posts: search_posts searches every post, and needs the signed-in account of the server. get_author_feed reads the
-posts of one account, get_post_thread the thread around a post, get_posts up to 25 posts, and get_quotes the posts
-that quote a post. Name an account by its handle, e.g., bsky.app, or its DID, and a post by the uri column of a
-post row, an at:// address.
+Posts: search_posts searches the posts of Bluesky, and needs the signed-in account of the server. get_author_feed
+reads the posts of one account, get_post_thread the thread around a post, get_posts up to 25 posts, and
+get_quotes the posts that quote a post. Name an account by its handle, e.g., bsky.app, or its DID, and a post by
+the uri column of a post row, an at:// address.
 Search: the q text of search_posts follows the Lucene query syntax that Bluesky recommends, e.g., words and
-"quoted phrases". since and until take a date, e.g., 2026-12-08, or a UTC time, e.g., 2026-12-08T14:00:00Z.
-domain finds the posts that link to a site, such as a news site, e.g., reuters.com.
+"quoted phrases". A search returns most of the posts that match, not all: in checks on 2026-12-15, a search
+returned about 95% of the posts counted by hitsTotal, Bluesky's estimate of the number of posts that match. since
+and until take a date, e.g., 2026-12-08, or a UTC time, e.g., 2026-12-08T14:00:00Z. Bluesky compares them with
+sortAt, its time for sorting a post, which can differ from indexedAt, so check the indexedAt of each post against
+the time window. domain finds the posts that link to a site, such as a news site, e.g., reuters.com.
 Columns: a post row holds the address and the title of a shared link in link_uri and link_title. indexedAt is the
 time Bluesky received a post, the time to compare with market data. record_createdAt is the time the author's app
 put in the post, which the app can set to any time. The columns argument picks the columns of the rows, e.g.,

@@ -444,17 +444,32 @@ const _REFRESH_MARGIN_SECONDS = 300.0;
 const _TOKEN_ERRORS = ["ExpiredToken", "InvalidToken"];
 
 """
-    _session_from(body::Vector{UInt8}) -> BlueskySession
+    _session_from(body::Vector{UInt8}, request_url::String) -> BlueskySession
 
 The session in the answer of `createSession` or `refreshSession`.
+
+### Throws
+- `BlueskyError`: when the answer is not a session, e.g. an answer cut off in the middle. The error does not quote the answer, which can hold a token.
 """
-function _session_from(body::Vector{UInt8})::BlueskySession
+function _session_from(body::Vector{UInt8}, request_url::String)::BlueskySession
 
-    answer = JSON.parse(String(copy(body)));
-    access_jwt = String(answer["accessJwt"]);
+    # read the answer. The error of the JSON reader quotes the text near the error, which can be a part of a
+    # token, so an answer that is not a session raises an error that does not quote it -
+    session = nothing;
+    try
+        answer = JSON.parse(String(copy(body)));
+        access_jwt = String(answer["accessJwt"]);
+        session = BlueskySession(String(answer["did"]), String(answer["handle"]), access_jwt,
+            String(answer["refreshJwt"]), _token_expiry(access_jwt));
+    catch exception
+        if (isa(exception, InterruptException) == true)
+            rethrow();
+        end
+        throw(BlueskyError(200, "", request_url, "Bluesky's answer to the sign-in could not be read as a " *
+            "session. The answer is not shown, because it can hold a token."));
+    end
 
-    return BlueskySession(String(answer["did"]), String(answer["handle"]), access_jwt,
-        String(answer["refreshJwt"]), _token_expiry(access_jwt));
+    return session;
 end
 
 """
@@ -486,7 +501,7 @@ function _sign_in!(client::BlueskyClient)::BlueskySession
         rethrow();
     end
 
-    client.session = _session_from(answer);
+    client.session = _session_from(answer, request_url);
 
     return client.session;
 end
@@ -505,7 +520,7 @@ function _refresh!(client::BlueskyClient)::BlueskySession
 
     request_url = "$(client.account_base_url)/xrpc/com.atproto.server.refreshSession";
     headers = ["Authorization" => "Bearer $(client.session.refresh_jwt)"];
-    client.session = _session_from(_http_post(client, request_url, ""; headers = headers));
+    client.session = _session_from(_http_post(client, request_url, ""; headers = headers), request_url);
 
     return client.session;
 end

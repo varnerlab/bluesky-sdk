@@ -125,7 +125,7 @@ function _read_endpoint(arguments::AbstractDict, configuration::AbstractDict)::D
     first_row = _first_row_argument(arguments);
     model = _endpoint_model(entry, _object_argument(arguments, "arguments"));
 
-    result = _read_table(configuration, model, "rows", first_row, arguments);
+    result = _read_table(configuration, model, "rows", first_row, arguments; cursor_in_arguments = true);
     result["endpoint"] = entry["name"];
     return result;
 end

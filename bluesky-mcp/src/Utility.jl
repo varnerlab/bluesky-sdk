@@ -69,8 +69,8 @@ function _new_file(folder::String, name::String, extension::String)::Tuple{Strin
 end
 
 # One value of a table as a CSV field. A missing value is an empty field. A list or an object, e.g., the labels of
-# an account, is its JSON text, which another program can read. A field that holds a comma, a double quote, or a
-# line break goes inside double quotes, with each double quote written twice -
+# an account, is its JSON text, which another program can read. A time ends with Z, which marks UTC. A field that
+# holds a comma, a double quote, or a line break goes inside double quotes, with each double quote written twice -
 function _csv_field(value)::String
 
     if (ismissing(value) == true || isnothing(value) == true)
@@ -79,6 +79,8 @@ function _csv_field(value)::String
     text = "";
     if (isa(value, AbstractDict) == true || isa(value, AbstractVector) == true)
         text = JSON.json(value);
+    elseif (isa(value, Dates.DateTime) == true)
+        text = _time_text(value);
     else
         text = string(value);
     end
@@ -171,14 +173,27 @@ function _keep_table!(configuration::AbstractDict, key::String, table::DataFrame
 end
 
 # The text of a tool error. Bluesky limits the requests of one computer, and answers a request over the limit
-# with HTTP 429: the text says what to do. Any other error is its own message. The errors of the SDK never hold a
-# token or the app password -
-function _error_text(exception)::String
+# with HTTP 429: the text says what to do. Any other error is its own message, without the app password and the
+# tokens of the client, and without any text that has the form of a token, because an error can quote a part of
+# an answer from Bluesky -
+function _error_text(exception, configuration::AbstractDict)::String
 
     if (isa(exception, BlueskySDK.BlueskyError) == true && exception.status == 429)
         return "Bluesky is limiting requests from this computer (HTTP 429). Call the tool again in a few minutes.";
     end
-    return sprint(showerror, exception);
+    secrets = BlueskySDK._secrets(_client(configuration));
+    return BlueskySDK._redact(sprint(showerror, exception), secrets);
+end
+
+# The JSON text of a tool result, without the app password and the tokens of the client. A result is data from
+# Bluesky, so only those three values are taken out: a cursor or a post can hold text that has the form of a token -
+function _result_text(data, configuration::AbstractDict)::String
+
+    text = JSON.json(data);
+    for secret ∈ BlueskySDK._secrets(_client(configuration))
+        text = replace(text, secret => "[redacted]");
+    end
+    return text;
 end
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
 
@@ -217,18 +232,18 @@ a call to an endpoint that needs sign-in returns an error that holds the reason.
 ### Returns
 - `Tuple{BlueskySDK.BlueskyClient,Union{Nothing,String}}`: the client and `nothing` when the file loads; a client
   without credentials and `"the server found no file <path>"` when the file is missing; and a client without
-  credentials and `"the server could not read <path>: <message>"` when `load_client(...)` refuses the file. The
-  messages of `load_client(...)` never quote the file, so the reason holds no secret.
+  credentials and `"the server could not read <path>: <message>"` when `load_client(...)` refuses the file, or
+  when the server cannot look for the file, e.g., in a folder that the server cannot open. The messages of
+  `load_client(...)` never quote the file, so the reason holds no secret.
 """
 function server_client(path::String)::Tuple{BlueskySDK.BlueskyClient,Union{Nothing,String}}
 
-    # no file: a client without credentials -
-    if (isfile(path) == false)
-        return (BlueskySDK.BlueskyClient(), "the server found no file $(path)");
-    end
-
-    # a file that load_client refuses: a client without credentials, and the message without its last period -
+    # no file: a client without credentials. A file that load_client refuses, or a path that the server cannot
+    # look in: a client without credentials, and the message without its last period -
     try
+        if (isfile(path) == false)
+            return (BlueskySDK.BlueskyClient(), "the server found no file $(path)");
+        end
         return (BlueskySDK.load_client(path), nothing);
     catch exception
         message = sprint(showerror, exception);

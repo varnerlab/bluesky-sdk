@@ -120,34 +120,49 @@ function _next_cursor(table::DataFrames.DataFrame)::Union{Nothing,String}
 end
 
 # Call an endpoint, and return one block of its table, with the columns that the call asks for, or the default
-# columns of the tool. The result also holds the cursor of the next page, the other values of the page that are
-# not columns of the rows, e.g., hitsTotal, and, when the block ends the page, what to call for the next page. A
-# profile is one object, so each of its values is a value of the page and a column of the row, and the result
-# shows it once, in the row -
+# columns of the tool. The result also holds the cursor of the next page, the other values of the page, e.g.,
+# hitsTotal, and, when the block ends the page, what to call for the next page. A profile is one object, so its
+# table has one row that shows every value of the page, and the result shows each of those values once, in the
+# row. A value of the page that the row does not show stays in the metadata, e.g., the uri of the quoted post in a
+# page of get_quotes. The read_endpoint tool takes the cursor inside its arguments object, so
+# cursor_in_arguments = true puts the cursor there in the advice of the next page -
 function _read_table(configuration::AbstractDict, model::BlueskySDK.AbstractBlueskyEndpointModel, key::String,
     first_row::Int64, arguments::AbstractDict;
-    default_columns::Union{Nothing,Array{String,1}} = nothing)::Dict{String,Any}
+    default_columns::Union{Nothing,Array{String,1}} = nothing, cursor_in_arguments::Bool = false)::Dict{String,Any}
 
     table = _table(configuration, model);
     columns = _columns_argument(arguments, names(table); default = default_columns);
     result = _block(table, key, first_row; columns = columns);
 
-    # the other values of the page, without the values that are columns of the rows -
+    # the other values of the page, without a value that the only row of the table shows in its column of the
+    # same name -
     table_columns = names(table);
     metadata = Dict{String,Any}();
     for name ∈ DataFrames.metadatakeys(table)
-        if (name != "next_cursor" && (name in table_columns) == false)
-            metadata[name] = _json_value(DataFrames.metadata(table, name));
+        value = _json_value(DataFrames.metadata(table, name));
+        shown_in_row = false;
+        if (DataFrames.nrow(table) == 1 && (name in table_columns) == true)
+            shown_in_row = (_json_value(table[1, name]) == value);
+        end
+        if (name != "next_cursor" && shown_in_row == false)
+            metadata[name] = value;
         end
     end
     result["metadata"] = metadata;
 
-    # the cursor of the next page. A block that ends the page says how to read the next page -
+    # the cursor of the next page. A block that ends the page says how to read the next page. The next page
+    # starts at its own first row, so the call leaves out first_row -
     next_cursor = _next_cursor(table);
     result["next_cursor"] = next_cursor;
     if (result["truncated"] == false && isnothing(next_cursor) == false)
-        result["advice"] = "This block ends the page that Bluesky returned. For the next page, call the tool " *
-            "again with the same arguments and cursor = \"$(next_cursor)\".";
+        if (cursor_in_arguments == true)
+            result["advice"] = "This block ends the page that Bluesky returned. For the next page, call the tool " *
+                "again with the same endpoint and columns, without first_row, and with \"cursor\": " *
+                "\"$(next_cursor)\" in arguments.";
+        else
+            result["advice"] = "This block ends the page that Bluesky returned. For the next page, call the tool " *
+                "again with the same arguments, without first_row, and with cursor = \"$(next_cursor)\".";
+        end
     end
     return result;
 end

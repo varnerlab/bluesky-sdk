@@ -181,6 +181,29 @@ end
     end
 end
 
+@testset "a sign-in answer that cannot be read is an error that does not quote it" begin
+    counts = SessionCounts();
+    route = DataRoute(0, String[], 0);
+    routes = fake_session_routes(counts = counts);
+    routes["app.bsky.test.getThing"] = data_route(route);
+
+    # a sign-in answer cut off after the access token -
+    cut_answer = "{\"did\": \"did:plc:x\", \"accessJwt\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl\"";
+    routes["com.atproto.server.createSession"] = (request::HTTP.Request) -> HTTP.Response(200,
+        ["Content-Type" => "application/json"], cut_answer);
+    server, base_url = start_server(xrpc_responder(routes = routes));
+    try
+        failure = thrown(() -> api(signed_in_client(base_url), TestAccountModel()));
+        @test failure isa BlueskyError
+        @test occursin("sign-in", failure.message)
+        @test occursin("c2lnbmF0dXJl", sprint(showerror, failure)) == false
+        @test occursin("bmF0dXJl", sprint(showerror, failure)) == false
+        @test route.requests == 0
+    finally
+        close(server);
+    end
+end
+
 @testset "no handle" begin
     counts = SessionCounts();
     route = DataRoute(0, String[], 0);

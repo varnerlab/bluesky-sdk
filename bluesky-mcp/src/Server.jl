@@ -131,8 +131,8 @@ function _call_tool(server::MyMCPServerModel, id, params::AbstractDict)::Dict{St
     try
         data = tool.handler(arguments, server.configuration);
 
-        # the result as JSON text -
-        text = JSON.json(data);
+        # the result as JSON text, without the app password and the tokens -
+        text = _result_text(data, server.configuration);
         if (length(text) > MAX_MESSAGE_CHARACTERS)
             throw(ArgumentError("the result has $(length(text)) characters, more than the $(MAX_MESSAGE_CHARACTERS) " *
                 "that this server returns in one message. Ask for less, or use download_data to save the result to a file."));
@@ -141,7 +141,7 @@ function _call_tool(server::MyMCPServerModel, id, params::AbstractDict)::Dict{St
         result["structuredContent"] = JSON.parse(text); # the same result as a JSON object
         result["isError"] = false;
     catch exception
-        text = _error_text(exception); # the error message as text, e.g., "ArgumentError: ..."
+        text = _error_text(exception, server.configuration); # the error message as text, e.g., "ArgumentError: ..."
         result["content"] = [Dict{String,Any}("type" => "text", "text" => text)];
         result["isError"] = true;
     end

@@ -3,7 +3,7 @@ module BlueskyMCP
     # load external packages -
     import BlueskySDK # the Bluesky SDK: one endpoint model for each endpoint, and api(...) for the calls
     import JSON # read and write JSON text: the MCP messages
-    import Dates # the time in the name of a downloaded file
+    import Dates # the time in the name of a downloaded file, and the times of a result
     import DataFrames # the Bluesky SDK returns each table as a DataFrame
 
     # what do we want to export?

@@ -24,14 +24,14 @@ The server offers 15 tools.
 
 | Area | Tools | What they do |
 |---|---|---|
-| Posts | `search_posts`, `get_author_feed`, `get_post_thread`, `get_posts`, `get_quotes` | Search every post, and read the posts of an account, the thread around a post, posts by their addresses, and the posts that quote a post. |
+| Posts | `search_posts`, `get_author_feed`, `get_post_thread`, `get_posts`, `get_quotes` | Search posts, and read the posts of an account, the thread around a post, posts by their addresses, and the posts that quote a post. |
 | Accounts | `get_profile`, `search_accounts`, `get_followers`, `get_follows` | Read the profile of an account, search accounts, and list the followers and the follows of an account. |
 | Trends | `get_trends`, `get_trending_topics` | Read the current trends and the trending topics of Bluesky. |
 | Download | `download_data` | Saves up to 100 pages of the list of any endpoint to a CSV file. |
 | Every endpoint | `list_endpoints`, `describe_endpoint`, `read_endpoint` | Find, describe, and call any of the 70 endpoints that the server offers. |
 
 ### Search
-The `search_posts` tool takes every field of Bluesky's search. The search text `q` follows the Lucene query syntax that Bluesky recommends, e.g., words and "quoted phrases". The `since` and `until` arguments set a time window, each a date, e.g., `2026-12-08`, or a time in UTC, e.g., `2026-12-08T14:00:00Z`. The `domain` argument keeps the posts that link to a site, e.g., `reuters.com`, and the `url` argument keeps the posts that link to one address. The `author`, `mentions`, `lang`, and `tag` arguments narrow the search further. The `metadata` of the result holds `hitsTotal`, Bluesky's estimate of the number of posts that match.
+The `search_posts` tool takes every field of Bluesky's search. The search text `q` follows the Lucene query syntax that Bluesky recommends, e.g., words and "quoted phrases". A search returns most of the posts that match, not all of them: in checks on 2026-12-15, a search returned about 95% of the posts that Bluesky counted. The `since` and `until` arguments set a time window, each a date, e.g., `2026-12-08`, or a time in UTC, e.g., `2026-12-08T14:00:00Z`. Bluesky compares the window with `sortAt`, its time for sorting a post, which can differ from `indexedAt`, the time Bluesky received the post, and the server tells the assistant to check the `indexedAt` of each post against the window. The `domain` argument keeps the posts that link to a site, e.g., `reuters.com`, and the `url` argument keeps the posts that link to one address. The `author`, `mentions`, `lang`, and `tag` arguments narrow the search further. The `metadata` of the result holds `hitsTotal`, Bluesky's estimate of the number of posts that match.
 
 ### Columns
 A row of a post with every column runs to several thousand characters, so the post tools return 13 columns:
