@@ -134,6 +134,7 @@ The package leaves out these parts of Bluesky. Each answer is the one Bluesky ga
 | `config/` | The keywords, the settings of the recorder, and the credentials template |
 | `bluesky-mcp/` | The MCP server for an AI assistant |
 | `docs/` | The documentation site: the pages in `docs/src/` and the build file `docs/make.jl` |
+| `.github/workflows/` | The checks that GitHub runs: the tests on Julia 1.10 and on the latest Julia, on Linux and on macOS, and the build of the documentation site |
 | `test/` | The tests, with saved answers of Bluesky in `test/fixtures/` |
 
 ## Tests
