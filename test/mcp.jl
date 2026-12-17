@@ -94,6 +94,88 @@ function error_message(action::Function)::String
 
     return message;
 end
+
+"""
+    mcp_bluesky(; routes::Dict{String,Function} = Dict{String,Function}(), signed_in::Bool = true,
+        sign_in_status::Int = 200, sign_in_problem::Union{Nothing,String} = nothing)
+        -> Tuple{HTTP.Server,MyMCPServerModel,Vector{String},SessionCounts}
+
+Start a server on this machine that stands in for Bluesky, and build an MCP
+server whose tools call it. The stand-in answers with the fixtures, signs in
+the account `account.test` with the routes of `fake_session_routes(...)`, and
+answers a method of `routes` with its function. With `signed_in = false`, the
+client has no handle and no app password.
+
+### Returns
+- `Tuple{HTTP.Server,MyMCPServerModel,Vector{String},SessionCounts}`: the stand-in, which the caller closes with `close(...)`, the MCP server, the targets that the stand-in was asked for, which grow with each request, and the counts of the sign-ins.
+"""
+function mcp_bluesky(; routes::Dict{String,Function} = Dict{String,Function}(), signed_in::Bool = true,
+    sign_in_status::Int = 200, sign_in_problem::Union{Nothing,String} = nothing)
+
+    # the routes of the sign-in, and the routes of the test -
+    counts = SessionCounts();
+    all_routes = fake_session_routes(counts = counts, sign_in_status = sign_in_status);
+    for (method, route) ∈ routes
+        all_routes[method] = route;
+    end
+    answer = xrpc_responder(routes = all_routes);
+
+    # the stand-in writes down each target it is asked for -
+    asked = String[];
+    function respond(request::HTTP.Request)::HTTP.Response
+        push!(asked, String(request.target));
+        return answer(request);
+    end
+    (stand_in, base_url) = start_server(respond);
+
+    # the client, with or without the credentials of the account -
+    client = test_client(base_url);
+    if (signed_in == true)
+        client = test_client(base_url; handle = "account.test", app_password = "fake-app-password");
+    end
+
+    return (stand_in, mcp_server(client; sign_in_problem = sign_in_problem), asked, counts);
+end
+
+"""
+    read_call(endpoint::String, arguments::Dict{String,Any}; kwargs...) -> Dict{String,Any}
+
+The arguments of a call of `read_endpoint` to `endpoint`. Each keyword becomes
+an argument of the tool, e.g. `first_row = 2`.
+"""
+function read_call(endpoint::String, arguments::Dict{String,Any}; kwargs...)::Dict{String,Any}
+
+    call = Dict{String,Any}("endpoint" => endpoint, "arguments" => arguments);
+    for (name, value) ∈ kwargs
+        call[string(name)] = value;
+    end
+
+    return call;
+end
+
+"""
+    search_with_cards(request::HTTP.Request) -> HTTP.Response
+
+An answer to `app.bsky.feed.searchPosts`: the first three posts of the
+fixture, the first with a link card, the second a quote post with a link card
+as its media, and the third with no embed.
+"""
+function search_with_cards(request::HTTP.Request)::HTTP.Response
+
+    body = JSON.parse(String(fixture("app.bsky.feed.searchPosts.json")));
+    posts = body["posts"][1:3];
+    card = Dict{String,Any}("uri" => "https://www.reuters.com/markets/fed", "title" => "Fed holds rates",
+        "description" => "The Federal Reserve held rates.");
+    posts[1]["embed"] = Dict{String,Any}("\$type" => "app.bsky.embed.external#view", "external" => card);
+    media_card = Dict{String,Any}("uri" => "https://www.bls.gov/cpi", "title" => "CPI for November");
+    posts[2]["embed"] = Dict{String,Any}("\$type" => "app.bsky.embed.recordWithMedia#view",
+        "record" => Dict{String,Any}("record" => Dict{String,Any}("uri" => "at://did:plc:x/app.bsky.feed.post/1")),
+        "media" => Dict{String,Any}("\$type" => "app.bsky.embed.external#view", "external" => media_card));
+    delete!(posts[3], "embed");
+    body["posts"] = posts;
+
+    return HTTP.Response(200, ["Content-Type" => "application/json"], JSON.json(body));
+end
 # --- HELPERS ABOVE HERE ---------------------------------------------------------------------------------------- #
 
 @testset "The Bluesky MCP server" begin
@@ -265,5 +347,408 @@ end
         @test isnothing(rows[2]["value"]) == true
         @test rows[1]["when"] == "2026-12-12T20:15:00"
         @test JSON.parse(JSON.json(rows))[2]["name"] == "b"
+    end
+
+    # ----------------------------------------------------------------- the endpoints of the SDK
+    @testset "the server lists every read endpoint of the SDK, without the private ones" begin
+        registry = BlueskyMCP.endpoint_registry();
+        @test length(registry) == 70
+        signed_in = 0;
+        for (name, entry) ∈ registry
+            if (entry["sign_in"] == true)
+                signed_in = signed_in + 1;
+            end
+            @test isempty(entry["method"]) == false
+            @test startswith(entry["summary"], "Returns") == true
+            @test entry["area"] in ["actor", "feed", "graph", "notification", "account", "unspecced", "label",
+                "identity", "repo", "sync"]
+            @test (entry["method"] in BlueskyMCP.PRIVATE_METHODS) == false
+            @test isnothing(BlueskySDK._file_extension(entry["type"])) == true
+            for field ∈ entry["fields"]
+                @test occursin("Optional; `nothing`", field["description"]) == false
+            end
+        end
+        @test signed_in == 19
+
+        # every private method is the method of an exported model, so that a misspelled name fails -
+        methods = String[];
+        for name ∈ names(BlueskySDK)
+            value = getfield(BlueskySDK, name);
+            if (isa(value, Type) == true && isabstracttype(value) == false && value <: BlueskySDK.AbstractBlueskyEndpointModel)
+                push!(methods, BlueskySDK._method(value));
+            end
+        end
+        @test length(BlueskyMCP.PRIVATE_METHODS) == 16
+        for method ∈ BlueskyMCP.PRIVATE_METHODS
+            @test method in methods
+        end
+    end
+
+    @testset "list_endpoints and describe_endpoint" begin
+        server = mcp_server(nowhere);
+
+        # describe_endpoint names the arguments, their types, and which ones are required -
+        (failed, result) = mcp_call(server, "describe_endpoint", Dict{String,Any}("endpoint" => "FeedSearchPosts"));
+        @test failed == false
+        @test result["sign_in"] == true
+        @test result["method"] == "app.bsky.feed.searchPosts"
+        @test result["call_with"] == "read_endpoint"
+        arguments = Dict{String,Any}();
+        for argument ∈ result["arguments"]
+            arguments[argument["name"]] = argument;
+        end
+        @test arguments["q"]["required"] == true
+        @test arguments["q"]["type"] == "string"
+        @test arguments["limit"]["required"] == false
+        @test arguments["limit"]["type"] == "integer"
+        @test arguments["tag"]["required"] == false
+        @test arguments["tag"]["type"] == "array"
+        @test arguments["tag"]["items"]["type"] == "string"
+
+        # list_endpoints keeps one area, or the endpoints whose text holds a word -
+        (failed, result) = mcp_call(server, "list_endpoints", Dict{String,Any}("area" => "graph"));
+        @test failed == false
+        names_listed = [row["name"] for row ∈ result["endpoints"]];
+        @test "GraphGetFollowers" in names_listed
+        @test ("GraphGetMutes" in names_listed) == false
+        (failed, result) = mcp_call(server, "list_endpoints", Dict{String,Any}("contains" => "searchPosts"));
+        @test sort([row["name"] for row ∈ result["endpoints"]]) == ["FeedSearchPosts", "FeedSearchPostsV2"]
+
+        # an endpoint is found by its name, the name of its model, or its method -
+        for name ∈ ["FeedSearchPosts", "MyBlueskyFeedSearchPostsEndpointModel", "app.bsky.feed.searchPosts"]
+            (failed, result) = mcp_call(server, "describe_endpoint", Dict{String,Any}("endpoint" => name));
+            @test failed == false
+            @test result["name"] == "FeedSearchPosts"
+        end
+
+        # a private method is not found by either name -
+        for name ∈ ["GraphGetMutes", "app.bsky.graph.getMutes"]
+            (failed, text) = mcp_call(server, "read_endpoint", read_call(name, Dict{String,Any}()));
+            @test failed == true
+            @test occursin("there is no endpoint named", text) == true
+        end
+    end
+
+    @testset "read_endpoint calls an endpoint, and returns its rows" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            # every column of the table, then one column -
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("ActorGetProfile",
+                Dict{String,Any}("actor" => "bsky.app")));
+            @test failed == false
+            @test result["endpoint"] == "ActorGetProfile"
+            @test result["count"] == 1
+            @test sort(collect(keys(result["rows"][1]))) == sort(BLUESKY_ACTOR_COLUMNS)
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("ActorGetProfile",
+                Dict{String,Any}("actor" => "bsky.app"); columns = ["handle"]));
+            @test failed == false
+            @test collect(keys(result["rows"][1])) == ["handle"]
+
+            # the second call read the table that the server keeps -
+            @test length(asked) == 1
+            @test counts.sign_ins == 0
+
+            # an argument of the wrong kind, a first row before the first, a name that the tool or the endpoint
+            # does not have, and a column that the table does not have are each refused by name -
+            cases = [(read_call("FeedGetAuthorFeed", Dict{String,Any}("actor" => "bsky.app", "limit" => 1000)), "limit"),
+                (read_call("FeedGetPosts", Dict{String,Any}("uris" => "at://x")), "uris"),
+                (read_call("ActorGetProfile", Dict{String,Any}("actor" => "bsky.app"); first_row = 0), "first_row"),
+                (read_call("ActorGetProfile", Dict{String,Any}("actor" => "bsky.app", "colour" => "red")), "colour"),
+                (read_call("ActorGetProfile", Dict{String,Any}("actor" => "bsky.app"); colour = "red"), "colour"),
+                (read_call("ActorGetProfile", Dict{String,Any}("actor" => "bsky.app"); columns = ["nope"]), "nope")];
+            for (call, word) ∈ cases
+                (failed, text) = mcp_call(server, "read_endpoint", call);
+                @test failed == true
+                @test occursin(word, text) == true
+            end
+            @test length(asked) == 1
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "a tool that needs sign-in says how to sign in, and the other tools still work" begin
+        problem = "the server found no file config/credentials.toml";
+        (stand_in, server, asked, counts) = mcp_bluesky(signed_in = false, sign_in_problem = problem);
+        try
+            (failed, text) = mcp_call(server, "read_endpoint", read_call("FeedSearchPosts",
+                Dict{String,Any}("q" => "inflation")));
+            @test failed == true
+            @test occursin("needs a signed-in Bluesky account", text) == true
+            @test occursin(problem, text) == true
+            @test occursin("config/credentials-template.toml", text) == true
+            @test isempty(asked) == true
+
+            # the server keeps running, and a public endpoint returns its row -
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("ActorGetProfile",
+                Dict{String,Any}("actor" => "bsky.app")));
+            @test failed == false
+            @test result["count"] == 1
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "the server signs in once, and no reply holds a secret" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            texts = String[];
+            for q ∈ ["inflation", "rate cut"]
+                response = mcp_request(server, "tools/call", Dict{String,Any}("name" => "read_endpoint",
+                    "arguments" => read_call("FeedSearchPosts", Dict{String,Any}("q" => q))));
+                @test response["result"]["isError"] == false
+                push!(texts, JSON.json(response));
+            end
+            @test counts.sign_ins == 1
+            session = server.configuration["client"].session;
+            for text ∈ texts
+                @test occursin("fake-app-password", text) == false
+                @test occursin(session.access_jwt, text) == false
+                @test occursin(session.refresh_jwt, text) == false
+            end
+        finally
+            close(stand_in);
+        end
+
+        # a refused sign-in is a tool error without the app password -
+        (stand_in, server, asked, counts) = mcp_bluesky(sign_in_status = 401);
+        try
+            response = quietly(() -> mcp_request(server, "tools/call", Dict{String,Any}("name" => "read_endpoint",
+                "arguments" => read_call("FeedSearchPosts", Dict{String,Any}("q" => "inflation")))));
+            @test response["result"]["isError"] == true
+            @test occursin("fake-app-password", JSON.json(response)) == false
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "a table cut at a page carries the cursor of the next page" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            cursor = JSON.parse(String(fixture("app.bsky.feed.getAuthorFeed.json")))["cursor"];
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("FeedGetAuthorFeed",
+                Dict{String,Any}("actor" => "bsky.app")));
+            @test failed == false
+            @test result["next_cursor"] == cursor
+            @test occursin("cursor = \"$(cursor)\"", result["advice"]) == true
+
+            # the same call with the cursor returns the second page -
+            second_page = JSON.parse(String(fixture("app.bsky.feed.getAuthorFeed.page2.json")));
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("FeedGetAuthorFeed",
+                Dict{String,Any}("actor" => "bsky.app", "cursor" => cursor)));
+            @test failed == false
+            @test result["rows"][1]["uri"] == second_page["feed"][1]["post"]["uri"]
+
+            # the other values of the first page are in the metadata of the result -
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("FeedSearchPosts",
+                Dict{String,Any}("q" => "inflation")));
+            @test failed == false
+            @test result["metadata"]["hitsTotal"] == JSON.parse(String(fixture("app.bsky.feed.searchPosts.json")))["hitsTotal"]
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "a post's link card becomes the columns link_uri and link_title" begin
+        routes = Dict{String,Function}("app.bsky.feed.searchPosts" => search_with_cards);
+        (stand_in, server, asked, counts) = mcp_bluesky(routes = routes);
+        try
+            (failed, result) = mcp_call(server, "read_endpoint", read_call("FeedSearchPosts",
+                Dict{String,Any}("q" => "inflation"); columns = ["uri", "link_uri", "link_title"]));
+            @test failed == false
+            rows = result["rows"];
+            @test rows[1]["link_uri"] == "https://www.reuters.com/markets/fed"
+            @test rows[1]["link_title"] == "Fed holds rates"
+            @test rows[2]["link_uri"] == "https://www.bls.gov/cpi"
+            @test rows[2]["link_title"] == "CPI for November"
+            @test isnothing(rows[3]["link_uri"]) == true
+            @test isnothing(rows[3]["link_title"]) == true
+        finally
+            close(stand_in);
+        end
+
+        # a card that only the record holds, and a table without an embed column -
+        card = Dict{String,Any}("\$type" => "app.bsky.embed.external",
+            "external" => Dict{String,Any}("uri" => "https://example.com/a", "title" => "A"));
+        table = DataFrames.DataFrame(uri = ["at://1", "at://2"], embed = Any[missing, missing],
+            record_embed = Any[card, missing]);
+        BlueskyMCP._link_columns!(table);
+        @test isequal(table.link_uri, ["https://example.com/a", missing])
+        @test isequal(table.link_title, ["A", missing])
+        accounts = DataFrames.DataFrame(did = ["did:plc:a"], handle = ["a.test"]);
+        BlueskyMCP._link_columns!(accounts);
+        @test names(accounts) == ["did", "handle"]
+    end
+
+    @testset "Bluesky limits requests: the tool error says to call again later" begin
+        function limited(request::HTTP.Request)::HTTP.Response
+            return HTTP.Response(429, ["Content-Type" => "application/json"],
+                JSON.json(Dict("error" => "RateLimitExceeded", "message" => "Rate Limit Exceeded")));
+        end
+        routes = Dict{String,Function}("app.bsky.actor.getProfile" => limited);
+        (stand_in, server, asked, counts) = mcp_bluesky(routes = routes);
+        try
+            (failed, text) = quietly(() -> mcp_call(server, "read_endpoint", read_call("ActorGetProfile",
+                Dict{String,Any}("actor" => "bsky.app"))));
+            @test failed == true
+            @test text == "Bluesky is limiting requests from this computer (HTTP 429). Call the tool again in a few minutes."
+
+            # the server keeps running -
+            @test mcp_request(server, "ping")["result"]["resultType"] == "complete"
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "download_data saves the pages of a table to a CSV file in the downloads folder" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            downloads = server.configuration["downloads"];
+            call = Dict{String,Any}("endpoint" => "FeedGetAuthorFeed", "arguments" => Dict{String,Any}("actor" => "bsky.app"),
+                "file_name" => "../../x", "max_pages" => 2);
+            (failed, result) = mcp_call(server, "download_data", call);
+            @test failed == false
+            @test result["endpoint"] == "FeedGetAuthorFeed"
+            @test dirname(result["path"]) == downloads
+            @test occursin(r"^______x-\d{8}-\d{6}\.csv$", basename(result["path"])) == true
+            @test readdir(downloads) == [basename(result["path"])]
+
+            # the rows of both pages, and the cursor after the second page -
+            first_page = JSON.parse(String(fixture("app.bsky.feed.getAuthorFeed.json")));
+            second_page = JSON.parse(String(fixture("app.bsky.feed.getAuthorFeed.page2.json")));
+            @test result["rows"] == length(first_page["feed"]) + length(second_page["feed"])
+            @test result["next_cursor"] == second_page["cursor"]
+            @test length(result["first_rows"]) == 5
+            @test "link_uri" in result["columns"]
+            @test startswith(readlines(result["path"])[1], "uri,") == true
+
+            # a second download of the same table writes a second file, and asks Bluesky for nothing -
+            requests = length(asked);
+            (failed, second) = mcp_call(server, "download_data", call);
+            @test failed == false
+            @test second["path"] != result["path"]
+            @test length(readdir(downloads)) == 2
+            @test read(second["path"]) == read(result["path"])
+            @test length(asked) == requests
+
+            # the number of pages is a whole number from 1 to 100 -
+            for pages ∈ [0, 101]
+                call["max_pages"] = pages;
+                (failed, text) = mcp_call(server, "download_data", call);
+                @test failed == true
+                @test occursin("max_pages", text) == true
+            end
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "two calls that differ in the number of pages get their own tables" begin
+        (stand_in, server, asked, counts) = mcp_bluesky();
+        try
+            (failed, one_page) = mcp_call(server, "read_endpoint", read_call("FeedGetAuthorFeed",
+                Dict{String,Any}("actor" => "bsky.app")));
+            @test failed == false
+            (failed, download) = mcp_call(server, "download_data", Dict{String,Any}("endpoint" => "FeedGetAuthorFeed",
+                "arguments" => Dict{String,Any}("actor" => "bsky.app"), "max_pages" => 2));
+            @test failed == false
+            @test download["rows"] > one_page["total_rows"]
+
+            # the same call again reads the table that the server keeps -
+            requests = length(asked);
+            (failed, again) = mcp_call(server, "read_endpoint", read_call("FeedGetAuthorFeed",
+                Dict{String,Any}("actor" => "bsky.app")));
+            @test again["rows"] == one_page["rows"]
+            @test length(asked) == requests
+        finally
+            close(stand_in);
+        end
+    end
+
+    @testset "a table that was just read is not the next table to go" begin
+        configuration = BlueskyMCP.server_configuration(nowhere; downloads = mktempdir());
+        for i ∈ 1:8
+            BlueskyMCP._keep_table!(configuration, "address $(i)", DataFrames.DataFrame(number = [i]));
+        end
+        @test BlueskyMCP._kept_table(configuration, "address 1").number == [1]
+        BlueskyMCP._keep_table!(configuration, "address 9", DataFrames.DataFrame(number = [9]));
+        @test isnothing(BlueskyMCP._kept_table(configuration, "address 1")) == false
+        @test isnothing(BlueskyMCP._kept_table(configuration, "address 2")) == true
+
+        # a table that is read is still dropped 900 seconds after it was made -
+        (address, kept_time, table) = configuration["tables"][end];
+        @test address == "address 1"
+        configuration["tables"][end] = (address, kept_time - 901.0, table);
+        @test isnothing(BlueskyMCP._kept_table(configuration, "address 1")) == true
+    end
+
+    @testset "a new file is made only where no file and no link is" begin
+        folder = mktempdir();
+        outside = joinpath(mktempdir(), "target.csv");
+
+        # a free path: the file is made, and holds what is written to it -
+        path = joinpath(folder, "a.csv");
+        file = BlueskyMCP._open_new_file(path);
+        @test isnothing(file) == false
+        write(file, "x");
+        close(file);
+        @test read(path, String) == "x"
+
+        # a path that a file has: nothing is opened, and the file keeps its text -
+        @test isnothing(BlueskyMCP._open_new_file(path)) == true
+        @test read(path, String) == "x"
+
+        # a path that a link has: nothing is opened, and nothing is written where the link points -
+        link = joinpath(folder, "b.csv");
+        symlink(outside, link);
+        @test isnothing(BlueskyMCP._open_new_file(link)) == true
+        @test ispath(outside) == false
+    end
+
+    @testset "download_data returns a short look at a table whose values are lists" begin
+        long_list = [Dict{String,Any}("name" => "facet $(i)", "text" => repeat("x", 500)) for i ∈ 1:400];
+        rows = [Dict{String,Any}("record_facets" => long_list, "uri" => "at://did:plc:a/app.bsky.feed.post/1",
+            "likeCount" => 5, "empty" => nothing, "record_langs" => ["en", "de"])];
+        short = BlueskyMCP._short_rows(rows);
+        @test length(JSON.json(short)) < 1000
+        @test isa(short[1]["record_facets"], String) == true
+        @test startswith(short[1]["record_facets"], "[{") == true
+        @test endswith(short[1]["record_facets"], "…") == true
+        @test length(short[1]["record_facets"]) == 201
+        @test short[1]["uri"] == "at://did:plc:a/app.bsky.feed.post/1"
+        @test short[1]["likeCount"] == 5
+        @test isnothing(short[1]["empty"]) == true
+        @test short[1]["record_langs"] == ["en", "de"]
+    end
+
+    @testset "a list or an object in a CSV file is JSON text" begin
+        @test BlueskyMCP._csv_field(["en"]) == "\"[\"\"en\"\"]\""
+        @test BlueskyMCP._csv_field(Dict{String,Any}("a" => 1)) == "\"{\"\"a\"\":1}\""
+        @test BlueskyMCP._csv_field(missing) == ""
+        @test BlueskyMCP._csv_field("plain") == "plain"
+    end
+
+    @testset "the server reads the credentials file, or says why it cannot" begin
+        folder = mktempdir();
+
+        # no file: a client without credentials, and the problem names the file -
+        missing_path = joinpath(folder, "credentials.toml");
+        (client, problem) = BlueskyMCP.server_client(missing_path);
+        @test isnothing(client.handle) == true
+        @test problem == "the server found no file $(missing_path)"
+
+        # a file without the app password: the problem says so, and holds no secret -
+        write(missing_path, "[Credentials]\nbase_url = \"https://bsky.social\"\nhandle = \"account.test\"\n");
+        (client, problem) = BlueskyMCP.server_client(missing_path);
+        @test isnothing(client.handle) == true
+        @test startswith(problem, "the server could not read $(missing_path): ") == true
+        @test occursin("app_password", problem) == true
+
+        # a file with both entries: a client with the credentials, and no problem -
+        write(missing_path, "[Credentials]\nbase_url = \"https://bsky.social\"\nhandle = \"account.test\"\n" *
+            "app_password = \"fake-app-password\"\n");
+        (client, problem) = BlueskyMCP.server_client(missing_path);
+        @test client.handle == "account.test"
+        @test isnothing(problem) == true
     end
 end

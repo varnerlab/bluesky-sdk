@@ -3,3 +3,6 @@ data/
 .DS_Store
 config/credentials.toml
 /Manifest.toml
+
+# the CSV files of the MCP server tool download_data
+bluesky-mcp/downloads/

@@ -315,4 +315,16 @@ function _first_row_property()::Dict{String,Any}
     return _property("integer", "The row where the block starts. The default is 1. A long result comes in blocks: " *
         "when a result says truncated = true, call the tool again with first_row set to its next_first_row.");
 end
+
+# The property of the columns argument, which every tool that returns a table of an endpoint takes -
+function _columns_property()::Dict{String,Any}
+
+    property = Dict{String,Any}();
+    property["type"] = "array";
+    property["items"] = Dict{String,Any}("type" => "string");
+    property["description"] = "The columns of the rows, as a list of column names, e.g., [\"uri\", \"record_text\"]. " *
+        "A call that leaves it out gets the default columns of the tool. A name that is not a column gives an " *
+        "error that lists the columns.";
+    return property;
+end
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #

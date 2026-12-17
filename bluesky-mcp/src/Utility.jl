@@ -68,14 +68,20 @@ function _new_file(folder::String, name::String, extension::String)::Tuple{Strin
     return (path, file);
 end
 
-# One value of a table as a CSV field. A missing value is an empty field. A field that holds a comma, a double
-# quote, or a line break goes inside double quotes, with each double quote written twice -
+# One value of a table as a CSV field. A missing value is an empty field. A list or an object, e.g., the labels of
+# an account, is its JSON text, which another program can read. A field that holds a comma, a double quote, or a
+# line break goes inside double quotes, with each double quote written twice -
 function _csv_field(value)::String
 
     if (ismissing(value) == true || isnothing(value) == true)
         return "";
     end
-    text = string(value);
+    text = "";
+    if (isa(value, AbstractDict) == true || isa(value, AbstractVector) == true)
+        text = JSON.json(value);
+    else
+        text = string(value);
+    end
     if (occursin(',', text) == true || occursin('"', text) == true || occursin('\n', text) == true ||
         occursin('\r', text) == true)
         return "\"" * replace(text, "\"" => "\"\"") * "\"";
@@ -177,6 +183,62 @@ end
 # --- PRIVATE METHODS ABOVE HERE ------------------------------------------------------------------------------- #
 
 # --- PUBLIC METHODS BELOW HERE -------------------------------------------------------------------------------- #
+"""
+    credentials_path(root::String) -> String
+
+The credentials file of the server: the file that the environment variable `BLUESKY_MCP_CREDENTIALS` names, or
+`config/credentials.toml` in the repository, the folder above `root`, when the variable is not set or is empty.
+
+### Arguments
+- `root::String`: the folder of the server, `bluesky-mcp` in the repository.
+
+### Returns
+- `String`: the path of the credentials file. The file need not exist.
+"""
+function credentials_path(root::String)::String
+
+    path = get(ENV, "BLUESKY_MCP_CREDENTIALS", "");
+    if (isempty(path) == true)
+        return normpath(joinpath(root, "..", "config", "credentials.toml"));
+    end
+    return path;
+end
+
+"""
+    server_client(path::String) -> Tuple{BlueskySDK.BlueskyClient,Union{Nothing,String}}
+
+The client of the server, read from the credentials file at `path` with `BlueskySDK.load_client(...)`, and why
+the client cannot sign in. A server without a usable file still runs: its client reads the public endpoints, and
+a call to an endpoint that needs sign-in returns an error that holds the reason.
+
+### Arguments
+- `path::String`: the path of the credentials file, from `credentials_path(...)`.
+
+### Returns
+- `Tuple{BlueskySDK.BlueskyClient,Union{Nothing,String}}`: the client and `nothing` when the file loads; a client
+  without credentials and `"the server found no file <path>"` when the file is missing; and a client without
+  credentials and `"the server could not read <path>: <message>"` when `load_client(...)` refuses the file. The
+  messages of `load_client(...)` never quote the file, so the reason holds no secret.
+"""
+function server_client(path::String)::Tuple{BlueskySDK.BlueskyClient,Union{Nothing,String}}
+
+    # no file: a client without credentials -
+    if (isfile(path) == false)
+        return (BlueskySDK.BlueskyClient(), "the server found no file $(path)");
+    end
+
+    # a file that load_client refuses: a client without credentials, and the message without its last period -
+    try
+        return (BlueskySDK.load_client(path), nothing);
+    catch exception
+        message = sprint(showerror, exception);
+        if (isa(exception, ArgumentError) == true)
+            message = exception.msg;
+        end
+        return (BlueskySDK.BlueskyClient(), "the server could not read $(path): $(rstrip(message, '.'))");
+    end
+end
+
 """
     downloads_path(root::String) -> String
 

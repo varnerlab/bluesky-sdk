@@ -15,7 +15,9 @@ changes nothing.""";
 """
     build_bluesky_server(configuration::Dict{String,Any}) -> MyMCPServerModel
 
-Build the Bluesky server: its identity, its instructions, and its tools.
+Build the Bluesky server: its identity, its instructions, and its tools. The function reads the endpoints of the
+SDK with `endpoint_registry()`, stores them in the configuration under the key `"endpoints"`, and lets each file
+in `src/catalog/` add the tools of its area.
 
 ### Arguments
 - `configuration::Dict{String,Any}`: the configuration from `server_configuration(...)`.
@@ -25,8 +27,13 @@ Build the Bluesky server: its identity, its instructions, and its tools.
 """
 function build_bluesky_server(configuration::Dict{String,Any})::MyMCPServerModel
 
+    # the endpoints of the SDK, which the tools look up by name -
+    endpoints = endpoint_registry();
+    configuration["endpoints"] = endpoints;
+
     # collect the tools of each area -
     tools = Array{MyMCPToolModel,1}();
+    _add_general_tools!(tools, endpoints);
 
     # build the server -
     server = build(MyMCPServerModel, (name = "bluesky", version = "0.1.0", instructions = SERVER_INSTRUCTIONS,
