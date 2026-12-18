@@ -1,6 +1,6 @@
 # BlueskySDK.jl
 
-BlueskySDK.jl reads [Bluesky](https://bsky.app), a social network whose posts, accounts, and follows are public. Each read method of Bluesky has a Julia model that describes one request, and the package returns each answer as a DataFrame. The package only reads, and never posts, likes, follows, or deletes.
+BlueskySDK.jl reads [Bluesky](https://bsky.app), a social network whose posts, accounts, and follows are public. Each read method of Bluesky has a Julia model that describes one request. The package returns the answer of each method as a DataFrame, except for five methods of the [Sync](endpoints/sync.md) area that return a file, which the call `download(...)` saves to a folder. The package only reads, and never posts, likes, follows, or deletes.
 
 To build a request and read an answer in Julia, follow the [getting started guide](getting_started.md). The [recorder guide](recorder.md) explains how to save the posts of Bluesky's live feed that match your keywords, and how to recover through search the posts that the recorder missed.
 

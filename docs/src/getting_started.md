@@ -27,7 +27,7 @@ Bluesky compares `since` and `until` with `sortAt`, the time that Bluesky sorts 
 
 ## Read a saved answer
 
-The repository holds a saved answer of the search, with five made-up posts. The response handler of the model takes the text of the answer and returns the same table as a live call.
+The repository holds a saved answer of the search, with five made-up posts. The response handler of the model takes the text of the answer and returns the rows and columns that a live call returns. The table of a saved answer has no metadata; the section "Send the request" gives the metadata that a live call adds.
 
 ```@example search
 path = joinpath(pkgdir(BlueskySDK), "test", "fixtures", "app.bsky.feed.searchPosts.json")
@@ -46,4 +46,4 @@ signed_in = load_client("config/credentials.toml")
 posts = api(signed_in, search)
 ```
 
-An answer holds one page of posts. The metadata of the table holds `next_cursor`, the cursor of the next page, and `hitsTotal`, Bluesky's estimate of the number of posts that match. The call `api(signed_in, search; max_pages = 4)` follows the cursor for up to 4 pages and returns one table. A search returns most of the posts that match, but not all: in the checks of 2026-12-15, a search returned about 95% of the posts that `hitsTotal` counted.
+An answer holds one page of posts. The metadata of the table holds `next_cursor`, the cursor of the next page, which is `nothing` when no page follows. The metadata also holds `hitsTotal`, Bluesky's estimate of the number of posts that match, when Bluesky sends that estimate. After `using DataFrames`, the call `metadata(posts, "next_cursor")` returns the cursor, and the call `metadata(posts, "hitsTotal", nothing)` returns `nothing` when Bluesky sent no estimate. The call `api(signed_in, search; max_pages = 4)` follows the cursor for up to 4 pages and returns one table. A search returns most of the posts that match, but not all: in the checks of 2026-12-15, a search returned about 95% of the posts that `hitsTotal` counted.

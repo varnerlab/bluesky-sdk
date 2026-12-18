@@ -16,11 +16,11 @@ The filter file `config/filters.toml` holds one key, `keywords`, a list of text 
 
 A new or edited post matches a keyword when the keyword appears as whole words in the post's text, its tags, its hashtags, or the title or description of its link card. Case, punctuation, and the way an accent is written do not matter, and the keyword `nfl` does not match `inflation`. Plurals and other forms of a word must be listed. The recorder does not search the descriptions of images, the addresses of links, the text of a quoted post, or the names of authors. Posts of every language are kept.
 
-The version of the filters is the first 12 hex digits of the SHA-256 hash of the file, so any edit of the file, even of a comment, gives a new version. The recorder writes a copy of the file to `data/filters/<version>.toml`, and each saved line names the version in its `filter_version`. A change of the keywords does not check the posts saved before.
+The version of the filters is the first 12 hex digits of the SHA-256 hash of the file, so any edit of the file, even of a comment, gives a new version. Each time the recorder starts, the recorder writes a copy of the file to `data/filters/<version>.toml`. Each line of `data/matched/` and `data/backfill/` names the version of the filters in its `filter_version`. The gap filler writes no copy, so a version that only the gap filler has used has no copy in `data/filters/` until the recorder starts with that filter file. A change of the keywords does not check the posts saved before.
 
 ## Settings
 
-The settings file `config/settings.toml` holds three keys. The key `data_dir` names the data folder, `data`. The recorder logs a warning when the free space of the data folder's disk falls below `warn_free_gb`, `10` GB, and halts below `stop_free_gb`, `2` GB.
+The settings file `config/settings.toml` holds three keys. The key `data_dir` names the data folder, `data`. A relative folder is inside the repository folder, and a full path names a folder elsewhere. The recorder logs a warning when the free space of the data folder's disk falls below `warn_free_gb`, `10` GB, and halts below `stop_free_gb`, `2` GB.
 
 ## What the recorder does
 
@@ -38,11 +38,13 @@ The recorder adds a line to `data/state/gaps.jsonl` when posts may have been mis
 
 ## Saved files
 
+The paths of this guide start with `data/`, the data folder of `config/settings.toml`. With another `data_dir`, the same files sit in the folder that `data_dir` names.
+
 ```
 data/
   matched/posts-YYYY-MM-DD.jsonl      the recorder's saved lines, one JSON object per line
   backfill/posts-YYYY-MM-DD.jsonl     the gap filler's saved lines
-  filters/<version>.toml              the copy of each version of the filters
+  filters/<version>.toml              the copy of each version of the filters that the recorder started with
   unrecognized/messages-YYYY-MM-DD.jsonl  the messages of the live feed that the recorder did not understand
   state/position.txt                  the position to resume from
   state/pending_start.txt             the first position of a run with no saved position, until the first save
@@ -56,7 +58,7 @@ data/
   logs/recorder.out.log, recorder.err.log, watchdog.log   the output of the background jobs
 ```
 
-The date in the name of a file of `matched/` is the UTC day the event arrived. An edit that adds a keyword to a post that the recorder never saved is saved as an `update` line, so a post can have no `create` line. The address of a post, `uri`, joins the lines of `matched/` and `backfill/`. The table lists the fields of each line of `matched/`.
+The date in the name of a file of `matched/` is the UTC day the event arrived. An edit that adds a keyword to a post that the recorder never saved is saved as an `update` line, so a post can have no `create` line. The address of a post, `uri`, joins the lines of `matched/` and `backfill/`. A line of `unrecognized/` holds `received_at`, `note`, which says why the recorder did not understand the message, and `message`, the text of the message; the line has no `filter_version`. The table lists the fields of each line of `matched/`.
 
 | Field | What it holds |
 |---|---|
@@ -69,7 +71,7 @@ The date in the name of a file of `matched/` is the UTC day the event arrived. A
 | `seq` | The position of the event in the live feed. |
 | `filter_version` | The version of the filters in use when the line was saved. |
 | `matched_keywords`, `matched_in` | The keywords that matched and where. Empty for an edit or a deletion that the recorder kept because the post was saved before. |
-| `event` | The event as the live feed sent it. |
+| `event` | The event that the live feed sent: the `payload` object of the message, read as JSON and written again. |
 
 After a resume, the live feed replays the events that the recorder missed, and the `received_at` of a replayed event is the time of the replay. A line whose `received_at` is well after its `feed_time` came from a replay, so its `received_at` is not the time the post appeared.
 

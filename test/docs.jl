@@ -134,43 +134,10 @@ end
 end
 
 """
-    docs_entries(folder::String) -> Vector{String}
-
-Every entry of every `@docs` block of the pages under `folder`, one entry per
-line of a block.
-"""
-function docs_entries(folder::String)::Vector{String}
-
-    entries = String[];
-    if (isdir(folder) == false)
-        return entries;
-    end
-    for (directory, _, files) ∈ walkdir(folder)
-        for file ∈ files
-            if (endswith(file, ".md") == false)
-                continue;
-            end
-            inside = false;
-            for line ∈ eachline(joinpath(directory, file))
-                if (startswith(line, "```@docs") == true)
-                    inside = true;
-                elseif (startswith(line, "```") == true)
-                    inside = false;
-                elseif (inside == true && isempty(strip(line)) == false)
-                    push!(entries, String(strip(line)));
-                end
-            end
-        end
-    end
-
-    return entries;
-end
-
-"""
     docs_entries_of_page(path::String) -> Vector{String}
 
-Every entry of every `@docs` block of the page at `path`, or no entry when the
-page does not exist.
+Every entry of every `@docs` block of the page at `path`, one entry per line of
+a block, or no entry when the page does not exist.
 """
 function docs_entries_of_page(path::String)::Vector{String}
 
@@ -178,6 +145,8 @@ function docs_entries_of_page(path::String)::Vector{String}
     if (isfile(path) == false)
         return entries;
     end
+
+    # a fence that opens a @docs block starts the entries, and any other fence ends them -
     inside = false;
     for line ∈ eachline(path)
         if (startswith(line, "```@docs") == true)
@@ -185,7 +154,37 @@ function docs_entries_of_page(path::String)::Vector{String}
         elseif (startswith(line, "```") == true)
             inside = false;
         elseif (inside == true && isempty(strip(line)) == false)
+
+            # each line of a block that is not blank is one entry -
             push!(entries, String(strip(line)));
+        end
+    end
+
+    return entries;
+end
+
+"""
+    docs_entries(folder::String) -> Vector{String}
+
+Every entry of every `@docs` block of the Markdown pages under `folder`, read
+page by page with `docs_entries_of_page(...)`.
+"""
+function docs_entries(folder::String)::Vector{String}
+
+    entries = String[];
+    if (isdir(folder) == false)
+        return entries;
+    end
+
+    # the Markdown pages of the folder and of its subfolders -
+    for (directory, _, files) ∈ walkdir(folder)
+        for file ∈ files
+            if (endswith(file, ".md") == false)
+                continue;
+            end
+
+            # the entries of one page -
+            append!(entries, docs_entries_of_page(joinpath(directory, file)));
         end
     end
 
@@ -407,4 +406,45 @@ end
     end
     @test occursin("No host runs", covered) == false
     @test occursin("Jetstream sends the same events", covered) == false
+end
+
+@testset "docs: the minor findings of the review of plan 4" begin
+
+    readme = read(joinpath(DOCS_ROOT, "README.md"), String);
+    source = joinpath(DOCS_ROOT, "docs", "src");
+    guide = read(joinpath(source, "recorder.md"), String);
+    started = read(joinpath(source, "getting_started.md"), String);
+    client_page = read(joinpath(source, "api", "client.md"), String);
+
+    # five methods return a file, not a table, and the MCP server offers 70 endpoints -
+    @test count(model -> isnothing(BlueskySDK._file_extension(model)) == false, exported_models()) == 5
+    @test occursin("returns each answer as a DataFrame", readme) == false
+    @test occursin("returns each answer as a DataFrame", read(joinpath(source, "index.md"), String)) == false
+    @test occursin("Each model has a response handler", read(joinpath(source, "api", "handlers.md"), String)) == false
+    @test occursin("The server offers 70 of the 91 endpoints", readme) == true
+    @test occursin("save pages of any endpoint", readme) == false
+
+    # the metadata of a search: a last page has no cursor, and the estimate can be missing -
+    for text ∈ [readme, started]
+        @test occursin("`nothing` when no page follows", text) == true
+        @test occursin("when Bluesky sends that estimate", text) == true
+    end
+    @test occursin("has no metadata", started) == true
+
+    # the waits hold within one Julia process, and a refusal that names no time is retried -
+    for text ∈ [readme, client_page]
+        @test occursin("one Julia process share these waits", text) == true
+        @test occursin("names no time, the client sends the request again", text) == true
+    end
+
+    # the files under another data folder, the copy of the filters, and the lines of unrecognized/ -
+    @test occursin("With another `data_dir`", section_text(guide, "Saved files")) == true
+    @test occursin("The gap filler writes no copy", section_text(guide, "Keywords")) == true
+    @test occursin("A line of `unrecognized/`", section_text(guide, "Saved files")) == true
+    @test occursin("The event as the live feed sent it", guide) == false
+
+    # the destinations are links, and the build checks only the links of the site -
+    @test occursin("[README of the server](bluesky-mcp/README.md)", readme) == true
+    @test occursin("](https://varnerlab.github.io/bluesky-sdk/)", readme) == true
+    @test occursin("does not check the links to other websites", readme) == true
 end

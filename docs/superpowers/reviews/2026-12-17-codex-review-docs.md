@@ -80,4 +80,11 @@ Each fix has a check in the testset "docs: the commands, the tables, and the fac
 11. Partly fixed. The guide has a section "Limits": the undocumented replay window and the refusal of 2026-12-07, the change of matching on 2026-12-16, the half-written line, the kept text of deleted posts, and the feed check command. The trials of 2026-11-30 are not restored, because they measured the recorder before the refactor.
 12. Fixed. The section "Not covered" names all 20 methods, gives the 401 of `getAtmosphereTimelineV2`, says "none of the hosts that were tried", and no longer calls Jetstream a JSON form of the label stream.
 13. Fixed by the general checks listed above.
-14 to 19. Deferred as minor.
+14 to 19. Deferred as minor at the merge, then fixed on 2026-12-18 on the branch `fix/doc-minors`, with the testset "docs: the minor findings of the review of plan 4" in `test/docs.jl` (21 of its 22 tests failed before the fixes, and all passed after).
+
+14. Fixed. The README and the site's home page say that 86 methods return a table and 5 return a file. The handler page says that `api(...)` refuses the 5 file methods. The README says that the MCP server offers 70 of the 91 endpoints and names the 21 that it leaves out.
+15. Fixed. The README and the getting-started guide say that `next_cursor` is `nothing` when no page follows, and that `hitsTotal` is there only when Bluesky sends it. The guide gives the call `metadata(posts, "hitsTotal", nothing)` and says that a saved answer has no metadata.
+16. Fixed. The README and the client page say that the waits are shared within one Julia process and not between two processes. They also say that a 429 that names no time is retried after 1, 5, and 15 seconds, and that the call raises an error when the third retry fails.
+17. Fixed. The recorder guide says how to find the files under another `data_dir`. It also says that the recorder writes the copy of the filters when it starts and that the gap filler writes none, lists the fields of a line of `unrecognized/` (which has no `filter_version`), and says that `event` is the `payload` object of the message.
+18. Fixed. The README of the MCP server and the documentation site are links. The README says that the build checks the links between the site's pages and not the links to other websites.
+19. Fixed. The function `docs_entries(...)` reads each page with `docs_entries_of_page(...)`, and both parsers have comments on their blocks.

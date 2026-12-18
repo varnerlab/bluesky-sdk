@@ -1,6 +1,6 @@
 # BlueskySDK.jl
 
-BlueskySDK.jl is a Julia package that reads [Bluesky](https://bsky.app), a social network whose posts, accounts, and follows are public. The package has 91 endpoint models, one for each read method of Bluesky that answered for a regular account on 2026-12-15, and returns each answer as a DataFrame. A recorder saves the posts of Bluesky's live feed that match your keywords, a gap filler recovers through search the posts that the recorder missed, and an MCP server lets an AI assistant read Bluesky. The package only reads, and never posts, likes, follows, or deletes.
+BlueskySDK.jl is a Julia package that reads [Bluesky](https://bsky.app), a social network whose posts, accounts, and follows are public. The package has 91 endpoint models, one for each read method of Bluesky that answered for a regular account on 2026-12-15. The package returns the answer of 86 methods as a DataFrame, and saves the answer of the other 5 methods, which is a file, to a folder. A recorder saves the posts of Bluesky's live feed that match your keywords, a gap filler recovers through search the posts that the recorder missed, and an MCP server lets an AI assistant read Bluesky. The package only reads, and never posts, likes, follows, or deletes.
 
 ## Install
 
@@ -36,7 +36,7 @@ search = build(MyBlueskyFeedSearchPostsEndpointModel, (q = "inflation", limit = 
 posts = api(signed_in, search)
 ```
 
-On 2026-12-17 the search returned 25 rows with 37 columns. Each row is a post: its address `uri`, its author, its text `record_text`, its counts of replies, reposts, likes, and quotes, and `indexedAt`, the time Bluesky received the post, in UTC. The metadata of the table holds `next_cursor`, the cursor of the next page, and `hitsTotal`, Bluesky's estimate of the number of posts that match. The call `api(signed_in, search; max_pages = 4)` follows the cursor for up to 4 pages.
+On 2026-12-17 the search returned 25 rows with 37 columns. Each row is a post: its address `uri`, its author, its text `record_text`, its counts of replies, reposts, likes, and quotes, and `indexedAt`, the time Bluesky received the post, in UTC. The metadata of the table holds `next_cursor`, the cursor of the next page, which is `nothing` when no page follows. The metadata also holds `hitsTotal`, Bluesky's estimate of the number of posts that match, when Bluesky sends that estimate. The call `api(signed_in, search; max_pages = 4)` follows the cursor for up to 4 pages.
 
 ## The endpoints
 
@@ -59,7 +59,7 @@ Five methods of the Sync area return a file, not a table: `com.atproto.sync.getB
 
 ## The request limits of Bluesky
 
-Bluesky limits the requests of one computer, e.g., 3000 requests in 5 minutes at the account's host. The client waits at least 0.1 seconds between two requests to the public host, and at least 0.2 seconds between two requests to the account's host or to the relay. A request that fails with a server error other than HTTP 501, or that gets no answer, is sent again after 1, 5, and 15 seconds. When Bluesky refuses a request with HTTP 429, the client waits until the time that Bluesky's answer names and sends the request again, unless that time is more than 300 seconds away; then the call raises a `BlueskyError`.
+Bluesky limits the requests of one computer, e.g., 3000 requests in 5 minutes at the account's host. The client waits at least 0.1 seconds between two requests to the public host, and at least 0.2 seconds between two requests to the account's host or to the relay. All the clients of one Julia process share these waits. Two Julia processes that run at the same time, e.g., the MCP server and a Julia session, do not share the waits, so together the two processes can send requests faster than the waits allow and reach Bluesky's limit. A request that fails with a server error other than HTTP 501, or that gets no answer, is sent again after 1, 5, and 15 seconds. When Bluesky refuses a request with HTTP 429, the client waits until the time that Bluesky's answer names and sends the request again, unless that time is more than 300 seconds away; then the call raises a `BlueskyError`. When an answer of HTTP 429 names no time, the client sends the request again after 1, 5, and 15 seconds. When the third retry also fails, the call raises a `BlueskyError`.
 
 ## The recorder
 
@@ -107,7 +107,7 @@ Search cannot give three things that the live feed gives. A recovered post has n
 
 ## AI assistant
 
-The folder `bluesky-mcp/` holds an MCP server that lets the Claude Code or the Codex command-line tool read Bluesky in plain English: search posts, read the posts and the threads of an account, look up accounts and their followers, read what is trending, and save pages of any endpoint to a CSV file. The file `bluesky-mcp/README.md` says how to start the server.
+The folder `bluesky-mcp/` holds an MCP server that lets the Claude Code or the Codex command-line tool read Bluesky in plain English: search posts, read the posts and the threads of an account, look up accounts and their followers, read what is trending, and save pages of an endpoint to a CSV file. The server offers 70 of the 91 endpoints: the server leaves out the 5 methods that return a file and the 16 methods that read the private settings and lists of the signed-in account. The [README of the server](bluesky-mcp/README.md) says how to start the server.
 
 ## Not covered
 
@@ -148,14 +148,14 @@ The tests send no request to Bluesky. The tests use saved answers of Bluesky, an
 
 ## Documentation
 
-The documentation site, `https://varnerlab.github.io/bluesky-sdk`, holds a [getting-started guide](docs/src/getting_started.md), a page for each area of endpoints, a [guide to the recorder and the gap filler](docs/src/recorder.md), and a reference of every function and type. To build the site on this computer, run the two commands from the repository folder.
+The [documentation site](https://varnerlab.github.io/bluesky-sdk/) holds a [getting-started guide](docs/src/getting_started.md), a page for each area of endpoints, a [guide to the recorder and the gap filler](docs/src/recorder.md), and a reference of every function and type. To build the site on this computer, run the two commands from the repository folder.
 
 ```bash
 julia --project=docs -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
 julia --project=docs docs/make.jl
 ```
 
-The second command writes the pages as HTML files to the folder `build` of `docs/`, and fails on a missing docstring or a broken link.
+The second command writes the pages as HTML files to the folder `build` of `docs/`, and fails on a missing docstring or on a link to a page or a docstring of the site that does not exist. The build does not check the links to other websites.
 
 ## Project
 

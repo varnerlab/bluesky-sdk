@@ -1,6 +1,6 @@
 # Response handlers
 
-Each model has a response handler that turns the text of an answer into a DataFrame. To read a saved answer, call the handler with the model **type** and the text.
+The model of each method that returns a table has a response handler that turns the text of an answer into a DataFrame. Five methods of the Sync area return a file, not a table: the call `api(...)` refuses their models, and the call `download(...)` saves their file. To read a saved answer, call the handler with the model **type** and the text.
 
 ```@example
 using BlueskySDK
